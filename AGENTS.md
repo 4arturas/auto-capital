@@ -1,6 +1,8 @@
 # AGENTS.md — `auto-capital` („Silent Software“) Kūrimo, Publikavimo ir Monetizacijos Gidas
 
-Šis dokumentas yra pagrindinis instrukcijų šaltinis DI agentams ir kūrėjui, dirbantiems su **`auto-capital`** monorepo projektu. Projektas skirtas **pajamų generavimui be tiesioginio bendravimo su klientais** (*Zero-Contact Monetization* / *Fast Follower* mikro-įrankių strategija): kuriame greitus, privatumą gerbiančius, 100 % lokaliai veikiančius naršyklės plėtinius (*Chrome & Microsoft Edge Extensions*) ir monetizuojame juos **Freemium + vienkartinio Lifetime PRO licencijos rakto** modeliu per **Gumroad**.
+Šis dokumentas yra pagrindinis instrukcijų šaltinis DI agentams (įskaitant `opencode` CLI) ir kūrėjui, dirbantiems su **`auto-capital`** monorepo projektu.
+
+> **Einamoji užduotis `opencode` agentui:** žr. [`OPENCODE_TASK.md`](./OPENCODE_TASK.md). Projektas skirtas **pajamų generavimui be tiesioginio bendravimo su klientais** (*Zero-Contact Monetization* / *Fast Follower* mikro-įrankių strategija): kuriame greitus, privatumą gerbiančius, 100 % lokaliai veikiančius naršyklės plėtinius (*Chrome & Microsoft Edge Extensions*) ir monetizuojame juos **Freemium + vienkartinio Lifetime PRO licencijos rakto** modeliu per **Gumroad**.
 
 ---
 
@@ -77,7 +79,7 @@ Etaloninė realizacija gyvena `easy-scraper/manifest.json`, `easy-scraper/popup.
    - **KRITIŠKA (`GUMROAD_PRODUCT_ID` vs `permalink`):** Gumroad `POST https://api.gumroad.com/v2/licenses/verify` reikalauja vidinio base64 produkto ID (`product_id`, pvz., `oonvDqnDc_DQeaC7upUTBw==`), kurį rasi paskelbto produkto viešo puslapio HTML `data-page` JSON objekte (`"product":{"id":"...","permalink":"..."}`). Padavus trumpąjį `permalink` (`unptmq`), API visada grąžins `404`.
 3. **`verifyLicenseKey(key)` etaloninė patikros tvarka (be CORS leidimų ir be regex spragos):**
    - Užklausa iš `popup.js` į `https://api.gumroad.com/v2/licenses/verify` veikia per CORS tiesiogiai, todėl į `manifest.json` **nedėk** `host_permissions` į Gumroad (išvengiama papildomų Chrome Web Store įspėjimų).
-   - **Svarbu:** jei Gumroad serveris pasiekiamas ir grąžina JSON atsakymą su `json.success === false` (neteisingas raktas) arba `refunded` / `chargebacked`, funkcija privalo iš karto grąžinti `false` pačiame `try` bloke — atsarginis offline regex tikrinimas leidžiamas **tik `catch` bloke** (kai realiai nėra ryšio arba domeną blokuoja įmonės ugniasienė):
+   - **Svarbu:** jei Gumroad serveris pasiekiamas ir grąžina JSON atsakymą su `json.success === false` (neteisingas raktas) arba `refunded` / `chargebacked`, funkcija privalo iš karto grąžinti `false` pačiame `try` bloke — atsarginis offline regex tikrinimas leidžiamas **tik `catch` bloke** (kai realiai nėra interneto ryšio arba užklausa nepasiekia serverio):
    ```javascript
    async function verifyLicenseKey(key, isRevalidation = false) {
      const cleanKey = key.trim().toUpperCase();
@@ -160,7 +162,7 @@ echo "✅ Sėkmingai sukurtas: $(pwd)/<ext-folder>.zip"
 
 ## 4. Sudiegimas ir publikavimas į Microsoft Edge Add-ons
 
-Microsoft Edge parduotuvė priima **tą patį `<ext>.zip` archyvą**, registracija kainuoja **$0**, konkurencija yra ~10 kartų mažesnė nei Chrome, o korporatyviniai darbuotojai masiškai naudoja būtent Edge.
+Microsoft Edge parduotuvė priima **tą patį `<ext>.zip` archyvą**, registracija kainuoja **$0**, konkurencija yra ~10 kartų mažesnė nei Chrome, o Windows vartotojai masiškai naudoja būtent Edge.
 
 ### 4.1. Lokalus testavimas Edge naršyklėje
 1. Atidaryk `edge://extensions/` ir kairiajame meniu įjunk **Developer mode**.
@@ -315,7 +317,7 @@ Ieškant sekančių `auto-capital` įrankių idėjų, taikomi 4 griežti kriteri
 1. **Įrodyta paklausa:** Chrome Web Store jau yra analogų su `10,000–200,000+` aktyvių vartotojų.
 2. **Konkurentų silpnybė (1★ ir 2★ atsiliepimų analizė):** populiarūs analogai yra apleisti, perkrauti reklamomis/registracijomis, prašo perteklinių leidimų, lūžta ant naujo svetainių dizaino arba įvedė brangias mėnesines prenumeratas.
 3. **100 % lokali architektūra (0 € serverių kaštų):** problema išsprendžiama grynai naršyklės DOM / JS lygyje be jokio savo backend serverio ar mokamų trečiųjų šalių API (jokių trapių *Thin AI Wrappers*).
-4. **Testuojamumas be specifinių korporatyvinių ribojimų:** pirmenybė įrankiams, kuriuos galima greitai testuoti bet kuriose viešose svetainėse (Wikipedia, Google, naujienų portaluose, el. parduotuvėse).
+4. **Paprastas testuojamumas viešose svetainėse:** pirmenybė įrankiams, kuriuos galima greitai testuoti bet kuriose atvirose svetainėse (Wikipedia, Google, naujienų portaluose, el. parduotuvėse).
 
 ### Darbo seka DI agentui ruošiant kitą plėtinį (`focus-reader`, `gmail-unclip`, `speed-controller` ar naują)
 1. **Auditas ir kodas:** patikrink `manifest.json` (MV3, EN aprašas, minimalūs leidimai, ikonos), perkelk UI į *Icon-First Dark UI* su 6 kalbų `I18N`, `?` legenda ir `🔑` Gumroad PRO raktų patikra (`chrome.storage.local`, jei naudojamas `content.js`).
