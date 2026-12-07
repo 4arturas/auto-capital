@@ -20,6 +20,7 @@ KEY FEATURES:
 • 1-Click Copy to Clipboard: Copy structured data in TSV format and paste (Ctrl+V) straight into Excel, Google Sheets, or Notion without downloading files.
 • Minimalist Icon-First Dark UI: Distraction-free interface with an optional built-in legend supporting English, Lithuanian, German, Spanish, French, and Polish.
 • 100% Local & Private: All data extraction runs locally inside your browser when you click the extension icon. No external servers, no tracking, no analytics, and no account required.
+• Generous Free Tier & Optional Lifetime PRO: Export up to 15 rows per click for free forever, or unlock unlimited row exports anytime with a one-time Lifetime PRO license key.
 
 HOW TO USE:
 1. Open any webpage containing a table, search results, or a list of items.
@@ -43,6 +44,28 @@ HOW TO ACTIVATE:
 1. Open the Easy Scraper extension in your browser.
 2. Click the Key icon (🔑) in the top right corner.
 3. Paste your License Key and click "✓".
+````
+
+Privacy Policy (GitHub Gist: https://gist.github.com/4arturas/cff4b3bd941edb11fdb123b51dd20b01)
+````markdown
+# Privacy Policy for Easy Scraper
+
+**Last updated:** December 2026
+
+Easy Scraper ("the Extension") is developed by Silent Software.
+
+## 1. Data Collection and Usage
+Easy Scraper operates **100% locally** within your web browser. We **do not** collect, store, transmit, or share any personal data, browsing history, or website content on any external servers.
+
+## 2. Permissions
+- **activeTab**: Used solely to access the currently open tab when you explicitly click the Extension icon.
+- **scripting**: Used solely to run the local table and list detection script on the active page upon your click.
+
+## 3. Optional PRO License Verification
+If you choose to activate an optional PRO license key, the license key you enter is sent directly to Gumroad's license verification API (`api.gumroad.com`) solely to validate your purchase. No browsing or page data is ever transmitted.
+
+## 4. Third-Party Sharing
+No user or browsing data is ever sold, tracked, or transferred to third parties.
 ````
 
 Microsoft:

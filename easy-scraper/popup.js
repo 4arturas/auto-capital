@@ -1,6 +1,6 @@
 const FREE_ROW_LIMIT = 15;
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/unptmq?wanted=true';
-const GUMROAD_PRODUCT_ID = 'unptmq';
+const GUMROAD_PRODUCT_ID = 'oonvDqnDc_DQeaC7upUTBw==';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
 
 const I18N = {
@@ -196,7 +196,7 @@ limitBannerEl.addEventListener('click', () => {
   proInput.focus();
 });
 
-async function verifyLicenseKey(key) {
+async function verifyLicenseKey(key, isRevalidation = false) {
   const cleanKey = key.trim().toUpperCase();
   if (!cleanKey) return false;
 
@@ -211,33 +211,41 @@ async function verifyLicenseKey(key) {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
           product_id: GUMROAD_PRODUCT_ID,
-          product_permalink: GUMROAD_PRODUCT_ID,
           license_key: cleanKey,
+          increment_uses_count: isRevalidation ? 'false' : 'true',
         }),
       });
       const json = await resp.json();
-      if (json.success && !json.purchase?.refunded) {
-        return true;
-      }
+      return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
     } catch (_) {
-      // Fallback to format check if offline
+      // Fallback to format check only when offline or blocked by firewall
     }
   }
 
   return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
 }
 
-btnVerify.addEventListener('click', async () => {
-  const ok = await verifyLicenseKey(proInput.value);
-  if (ok) {
-    isPro = true;
-    localStorage.setItem('easy_scraper_pro', '1');
-    proInput.value = '';
-    updateUIState();
-  } else {
-    proStatus.textContent = t.invalidKey;
-    proStatus.style.color = '#ef4444';
+async function handleVerify() {
+  btnVerify.disabled = true;
+  try {
+    const ok = await verifyLicenseKey(proInput.value);
+    if (ok) {
+      isPro = true;
+      localStorage.setItem('easy_scraper_pro', '1');
+      proInput.value = '';
+      updateUIState();
+    } else {
+      proStatus.textContent = t.invalidKey;
+      proStatus.style.color = '#ef4444';
+    }
+  } finally {
+    btnVerify.disabled = false;
   }
+}
+
+btnVerify.addEventListener('click', handleVerify);
+proInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') handleVerify();
 });
 
 function toCsv(rows) {

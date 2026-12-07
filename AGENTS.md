@@ -1,0 +1,324 @@
+# AGENTS.md — `auto-capital` („Silent Software“) Kūrimo, Publikavimo ir Monetizacijos Gidas
+
+Šis dokumentas yra pagrindinis instrukcijų šaltinis DI agentams ir kūrėjui, dirbantiems su **`auto-capital`** monorepo projektu. Projektas skirtas **pajamų generavimui be tiesioginio bendravimo su klientais** (*Zero-Contact Monetization* / *Fast Follower* mikro-įrankių strategija): kuriame greitus, privatumą gerbiančius, 100 % lokaliai veikiančius naršyklės plėtinius (*Chrome & Microsoft Edge Extensions*) ir monetizuojame juos **Freemium + vienkartinio Lifetime PRO licencijos rakto** modeliu per **Gumroad**.
+
+---
+
+## 1. Verslo kontekstas, paskyros ir esamų plėtinių būsena
+
+### Pagrindiniai rekvizitai (naudoti nuosekliai visuose plėtiniuose)
+- **Viešas leidėjo vardas (*Publisher Display Name*):** `Silent Software`
+- **Teisinis / DSA statusas:**
+  - **Chrome Web Store:** `This is a non-trader account` (apsaugo asmeninį namų adresą ir telefoną nuo viešo skelbimo pagal ES DSA).
+  - **Microsoft Partner Center (Edge):** `Individual` paskyra ($0 registracija, be įmonės dokumentų).
+- **Kūrėjo pultai:**
+  - **Chrome Web Store DevConsole:** `https://chrome.google.com/webstore/devconsole/753500a1-fcd7-4db2-ba6f-166558c9eb53`
+  - **Microsoft Edge Partner Center:** `https://partner.microsoft.com/en-us/dashboard/microsoftedge/overview`
+- **Gumroad parduotuvė (*Merchant of Record*):** `https://arturian534.gumroad.com/l/<permalink>` (automatiškai apskaičiuoja ir sumoka pasaulinius PVM/VAT mokesčius, generuoja licencijos raktus ir išmoka lėšas per *Payouts* į IBAN).
+- **Privatumo politikų talpinimas:** vieši GitHub Gist puslapiai (`PRIVACY_POLICY.md`, pvz., `https://gist.github.com/4arturas/cff4b3bd941edb11fdb123b51dd20b01`).
+
+### Repozitorijos plėtinių matrica
+
+| Aplankas | Pavadinimas | Versija | Būsena | Ką dar reikia atlikti iki pilnos monetizacijos |
+|---|---|---|---|---|
+| `easy-scraper/` | **Easy Scraper** | `1.1.0` | **Etaloninis projektas (PARUOŠTAS)** — Chrome ID `oejpnpkomjknngkoppafigbbnkhiclah`, Edge ID `113c6a7b-1968-4d32-8b1a-64e3e7203862`, Gumroad `unptmq` (€9.99) | Naudoti kaip kodo, UI, tekstų ir paveikslėlių šabloną kitiems įrankiams. v1.2 idėja: *Auto-Scroll & Multi-Page Append*. |
+| `focus-reader/` | **Focus Reader** | `1.0.0` | Prototipas (LT UI, be ikonų ir PRO) | Sukurti ikonas, pervesti į *Icon-First* + 6 kalbų UI su `?` ir `🔑` skydeliais, įdiegti Freemium + Gumroad PRO, paruošti aprašus ir 7 paveikslėlius. |
+| `gmail-unclip/` | **Gmail Trimless** | `1.0.0` | Prototipas (be ikonų ir PRO, yra darbinis `tst.txt`) | Pašalinti `tst.txt` iš leidybinio srauto, sukurti ikonas, daugiakalbį popup su išskleistų laiškų skaitikliu + Freemium (`chrome.storage.local`), paruošti aprašus ir 7 paveikslėlius. |
+| `speed-controller/` | **Speed Controller** | `1.0.0` | Prototipas (LT `manifest.json` ir UI, be ikonų ir PRO) | Išversti `manifest.json` ir UI į EN + 6 kalbas, pridėti ikonas, įdiegti Freemium (`chrome.storage.local`) + Gumroad PRO, sutvarkyti leidimus, paruošti aprašus ir 7 paveikslėlius. |
+
+### Techninė kodo audito atmintinė esamiems plėtiniams
+- **`easy-scraper/` (etaloninis licencijos patikros šablonas):** `popup.js` naudoja tikrą vidinį Gumroad `GUMROAD_PRODUCT_ID = 'oonvDqnDc_DQeaC7upUTBw=='` (ne trumpąjį URL `unptmq`, nes Gumroad `/v2/licenses/verify` priima tik vidinį `product.id`), o `verifyLicenseKey()` `try` bloke iškart grąžina `Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked)` ir offline regex palieka tik `catch` blokui (žr. 2.4 skiltį).
+- **`focus-reader/`:** `popup.js` kintamieji (`isActive`, `currentFontSize`, `currentTheme`) dabar saugomi tik laikinoje atmintyje ir nusiresetina kaskart uždarius popup — privaloma juos saugoti `localStorage` ir atidarius popup patikrinti aktyvaus skirtuko `#focus-reader-overlay` būseną; `reader-engine.js` privalo turėti idempotentiškumo apsaugą (`window.__focusReaderInitialized`), kad pakartotinis `executeScript` neregistruotų dubliuotų `onMessage` klausytojų.
+- **`gmail-unclip/`:** `content.js` selektoriuje `'[aria-label="Show trimmed content"], .adL, .ajT'` klasė `.adL` Gmail DOM'e žymi visą laiško konteinerį, o ne trijų taškų mygtuką (`.ajT`). Įvedant dienos limitą `.adL` būtina pašalinti (kad limitas nebūtų eikvojamas ant neiškirptų laiškų) ir tiksliai taikyti į `.ajT` / trijų taškų išskleidimo mygtuką nepriklausomai nuo Gmail sąsajos kalbos; `manifest.json` pašalinti tuščią `"host_permissions": []` ir pridėti `"permissions": ["storage"]`.
+- **`speed-controller/`:** `manifest.json` pašalinti perteklinius `"activeTab"` ir `"scripting"` leidimus (nes `content.js` jau kraunamas per `content_scripts`) ir pakeisti į `"permissions": ["storage"]`; `content.js` spartiesiems klavišams papildomai ignoruoti `select` bei `Shadow DOM` įvesties elementus (`e.composedPath()`) ir riboti greitį pagal `chrome.storage.local` PRO vėliavėlę.
+
+---
+
+## 2. Ką reikia atlikti iš programavimo pusės (Engineering Checklist)
+
+Etaloninė realizacija gyvena `easy-scraper/manifest.json`, `easy-scraper/popup.html` ir `easy-scraper/popup.js`.
+
+### 2.1. Aplanko struktūra ir versijavimas
+1. **Vienas aplankas visam gyvavimo ciklui:** nekurk atskiro `*-pro` aplanko. Tiek bazinė `v1.0.0`, tiek monetizuota `v1.1.0+` versija vystoma tame pačiame plėtinio aplanke — vartotojai iš parduotuvės atsisiunčia nemokamą plėtinį, o PRO režimas atrakinamas viduje licencijos raktu.
+2. **Versijos kėlimas:** prieš kiekvieną naują įkėlimą į Chrome/Edge parduotuves padidink `"version"` faile `manifest.json` (pvz., `"1.0.0"` -> `"1.1.0"`).
+3. **Švara repozitorijoje:** `.gitignore` privalo ignoruoti `.idea/`, `*.iml`, `node_modules/`, `browser_data/`, `*.zip`, `.env*`. Kadangi `.gitignore` nepanaikina anksčiau susektų failų, tvarkant plėtinį patikrink `git ls-files` ir pašalink iš Git indekso susektus archyvus ar darbinius failus (pvz., `git rm --cached easy-scraper/easy-scraper.zip`, `git rm gmail-unclip/tst.txt`).
+
+### 2.2. `manifest.json` (Manifest V3 ir greitos patikros taisyklės)
+1. **`"manifest_version": 3`**.
+2. **Angliški metaduomenys:** `"name"` ir `"description"` (`<= 132` simboliai) **privalo būti anglų kalba** ir turėti pagrindinius paieškos raktažodžius.
+3. **Minimalūs leidimai (*Least Privilege*):**
+   - Kur tik įmanoma, naudok tik `["activeTab", "scripting"]` ir injektuok skriptą per `chrome.scripting.executeScript` vartotojui paspaudus ikoną — tokie plėtiniai Google ir Microsoft patikrą praeina per 24–72 val.
+   - Jei plėtinys privalo veikti automatiškai fone per `content_scripts` (pvz., `gmail-unclip` su `https://mail.google.com/*` arba `speed-controller`), ribok `matches` iki siauriausio būtino domeno arba paruošk tikslų 1 sakinio pagrindimą *Privacy* skiltims.
+   - Jei PRO būseną turi matyti `content_scripts` (pvz., `gmail-unclip`, `speed-controller`), pridėk `"storage"` leidimą ir saugok PRO vėliavėlę `chrome.storage.local` (nes `popup.js` `localStorage` nėra pasiekiamas `content.js` puslapio kontekste!).
+4. **Jokio išorinio kodo (*Zero Remote Code*):** draudžiama krauti išorinius `.js` ar CSS iš CDN, naudoti `eval()` ar telemetriją/analitiką. Visos SVG ikonos ir stiliai turi būti pačiame pakete.
+5. **Ikonų registracija:** privalomai nurodyk `16`, `48`, `128` PNG failus tiek po `"icons"`, tiek po `"action.default_icon"`.
+
+### 2.3. UI/UX standartas („Icon-First Dark UI“)
+1. **Dizaino sistema:** kompaktiškas langelis (`width: 220px–240px`), tamsi tema (`#14171a` fonas, `#1e2328` kortelės, `#10b981` smaragdinis pagrindinio veiksmo mygtukas, `#f59e0b` / `#fbbf24` auksinis PRO akcentas).
+2. **Jokių `title` tooltip'ų:** mažuose popup languose iššokantys naršyklės tooltip'ai užstoja turinį. Vietoje jų viršutinėje juostoje (`header-controls`) dedami du jungikliai:
+   - **`?` (Pagalba / Legenda):** įjungia/išjungia apatinę ikonų paaiškinimų kortelę (`help-panel`) ir įsimena pasirinkimą (`localStorage`).
+   - **`🔑` (PRO raktas):** įjungia/išjungia licencijos aktyvavimo skydelį (`pro-panel`). Aktyvavus PRO, šalia plėtinio pavadinimo rodomas auksinis `PRO` ženkliukas (`pro-pill`).
+3. **Automatinė 6 kalbų lokalizacija (`I18N`):** pagal `(navigator.language || 'en').slice(0, 2).toLowerCase()` palaikomos kalbos: **`en` (numatytoji), `lt`, `de`, `es`, `fr`, `pl`**.
+
+### 2.4. Freemium + Gumroad PRO licencijos patikra (be savo serverio)
+1. **Freemium balansas:** nemokama versija turi iš karto duoti realią naudą (kad vartotojas įsitikintų kokybe), bet viršijus limitą aiškiai parodyti užrakintą vertę (klikabilus auksinis `limit-banner`, pvz., `🔒 +70 | PRO →`, atidarantis `pro-panel`):
+   - `easy-scraper`: nemokamai iki **15 eilučių** eksportui; PRO — neribotai.
+   - `focus-reader` (rekomenduojama): nemokamai bazinis šviesus skaitymo režimas; PRO — *Dark* / *Sepia* temos, šrifto dydžio ir pločio nustatymų įsiminimas, švarus eksportas į PDF / spausdinimą.
+   - `gmail-unclip` (rekomenduojama): nemokamai iki **25 automatinių išskleidimų per dieną**; PRO — neribotas automatinis išskleidimas + išskleistų laiškų skaitiklis.
+   - `speed-controller` (rekomenduojama): nemokamai greitis `0.5x–2.0x`; PRO — ekstremalus diapazonas `0.1x–16.0x`, pasirinktiniai spartieji klavišai ir greičio įsiminimas konkrečiam domenui (pvz., YouTube).
+2. **Privalomos konstantos `popup.js` viršuje:**
+   ```javascript
+   const FREE_LIMIT = 15;
+   const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/<permalink>?wanted=true';
+   const GUMROAD_PRODUCT_ID = '<internal_gumroad_product_id>'; // pvz. 'oonvDqnDc_DQeaC7upUTBw==' (NE permalink!)
+   const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
+   ```
+   - Parametras **`?wanted=true`** yra privalomas — jis atidaro Gumroad puslapį iš karto su atsiskaitymo forma (kortelė / Apple Pay / Google Pay), todėl pirkėjui nereikia papildomai spausti *I want this!*.
+   - **KRITIŠKA (`GUMROAD_PRODUCT_ID` vs `permalink`):** Gumroad `POST https://api.gumroad.com/v2/licenses/verify` reikalauja vidinio base64 produkto ID (`product_id`, pvz., `oonvDqnDc_DQeaC7upUTBw==`), kurį rasi paskelbto produkto viešo puslapio HTML `data-page` JSON objekte (`"product":{"id":"...","permalink":"..."}`). Padavus trumpąjį `permalink` (`unptmq`), API visada grąžins `404`.
+3. **`verifyLicenseKey(key)` etaloninė patikros tvarka (be CORS leidimų ir be regex spragos):**
+   - Užklausa iš `popup.js` į `https://api.gumroad.com/v2/licenses/verify` veikia per CORS tiesiogiai, todėl į `manifest.json` **nedėk** `host_permissions` į Gumroad (išvengiama papildomų Chrome Web Store įspėjimų).
+   - **Svarbu:** jei Gumroad serveris pasiekiamas ir grąžina JSON atsakymą su `json.success === false` (neteisingas raktas) arba `refunded` / `chargebacked`, funkcija privalo iš karto grąžinti `false` pačiame `try` bloke — atsarginis offline regex tikrinimas leidžiamas **tik `catch` bloke** (kai realiai nėra ryšio arba domeną blokuoja įmonės ugniasienė):
+   ```javascript
+   async function verifyLicenseKey(key, isRevalidation = false) {
+     const cleanKey = key.trim().toUpperCase();
+     if (!cleanKey) return false;
+     if (MASTER_DEV_KEYS.includes(cleanKey)) return true;
+
+     if (GUMROAD_PRODUCT_ID) {
+       try {
+         const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+           method: 'POST',
+           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+           body: new URLSearchParams({
+             product_id: GUMROAD_PRODUCT_ID,
+             license_key: cleanKey,
+             increment_uses_count: isRevalidation ? 'false' : 'true',
+           }),
+         });
+         const json = await resp.json();
+         return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
+       } catch (_) {
+         // Tinklas nepasiekiamas arba užblokuotas — leidžiame offline formato patikrą
+       }
+     }
+     return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
+   }
+   ```
+
+### 2.5. `.zip` pakavimas parduotuvėms
+Chrome ir Edge parduotuvės reikalauja, kad `manifest.json` gulėtų **pačioje `.zip` archyvo šaknyje** (be tėvinio aplanko, be `img/`, `README.md`, `.git`, `.iml` ar `tst.txt`). Kiekvieno plėtinio `README.md` viršuje turi būti iš IntelliJ paleidžiamas (`▶ Run`) `bash` blokas:
+
+```bash
+cd "$( [ -d "<ext-folder>" ] && echo "<ext-folder>" || echo "." )" && \
+rm -f ../<ext-folder>.zip <ext-folder>.zip && \
+powershell.exe -NoProfile -Command "Compress-Archive -Path manifest.json,popup.html,popup.js,<engine-or-content.js>,icon16.png,icon48.png,icon128.png -DestinationPath <ext-folder>.zip -Force" && \
+echo "✅ Sėkmingai sukurtas: $(pwd)/<ext-folder>.zip"
+```
+
+### 2.6. Techniniai Manifest V3 spąstai (Engineering Gotchas)
+1. **Popup langelio gyvavimo ciklas:** naršyklė visiškai sunaikina `popup.html` / `popup.js` procesą vos tik vartotojas uždaro popup. Niekada nelaikyk būsenos tik JS kintamuosiuose — atidarius popup visada atstatyk nustatymus iš `localStorage` / `chrome.storage.local` ir sinchronizuok su aktyviu skirtuku.
+2. **Idempotentiška skripto injekcija (`executeScript`):** injektuojamus `*-engine.js` failus visada apgaubk IIFE `(function () { ... })()`. Viršutinio lygio `const` ar `let` deklaracijos antrą kartą paspaudus plėtinio ikoną tame pačiame puslapyje išmeta `SyntaxError: Identifier has already been declared`, o neapsaugoti `onMessage` klausytojai pradeda dubliuotis.
+3. **Saugomi naršyklės puslapiai:** `chrome://`, `edge://`, `about:`, `view-source:` ir pačiuose Chrome Web Store / Edge Add-ons puslapiuose naršyklė blokuoja skriptų injekciją. Visus `chrome.scripting.executeScript` ir `chrome.tabs.sendMessage` kvietimus apgaubk `try/catch` ir parodyk neutralią neaktyvią UI būseną be klaidų konsolėje.
+4. **Perteklinių leidimų vengimas:** jei plėtinys jau įkrauna `content.js` per `content_scripts`, jam **nereikia** `"scripting"` leidimo. Kiekvienas nereikalingas leidimas prailgina parduotuvių patikrą.
+5. **Tarptautinis CSV / Excel eksportas:** generuojant CSV privaloma pradžioje pridėti UTF-8 BOM simbolį (`'\uFEFF'`) ir naudoti `\r\n` eilučių pabaigas (kad Microsoft Excel neiškraipytų `ąčęėįšųūž`, `äöüß`, `ąćęłńóśźż` raidžių), o kopijavimui į iškarpinę naudoti TSV (`\t`) formatą tiesioginiam `Ctrl+V` įklijavimui į Excel ar Google Sheets.
+
+---
+
+## 3. Sudiegimas ir publikavimas į Google Chrome Web Store
+
+### 3.1. Lokalus testavimas naršyklėje
+1. Atidaryk `chrome://extensions/` ir viršuje dešinėje įjunk **Developer mode**.
+2. Paspausk **Load unpacked** ir pasirink konkretų plėtinio aplanką (pvz., `auto-capital/focus-reader`).
+3. Po bet kokio kodo pakeitimo paspausk **Reload (↻)** ties plėtinio kortele ir perkrauk testuojamą tinklalapį.
+
+### 3.2. Kūrėjo paskyros paruošimas (vienkartinis)
+- Pultas: `https://chrome.google.com/webstore/devconsole` (vienkartinis $5 registracijos mokestis galioja neribotam plėtinių skaičiui).
+- Google paskyroje privalo būti įjungtas **2-Step Verification (2FA)** (be jo neleidžia įkelti `.zip`).
+- Skiltyje **Account / Settings**:
+  - Pasirinkta **`This is a non-trader account`**.
+  - **Publisher Display Name:** `Silent Software`.
+  - **Contact email:** įvedamas per viršutinį kairįjį meniu `☰ -> Settings` ir privalomai patvirtinamas per **Verify email** laišką (be šio patvirtinimo mygtukas `Submit for review` lieka neaktyvus).
+  - **Privacy policy URL:** įklijuojama **dviejose vietose** — tiek bendroje **Account** skiltyje, tiek kiekvieno plėtinio **Privacy practices** skirtuke.
+
+### 3.3. Naujo plėtinio įkėlimas arba atnaujinimas
+1. **Įkėlimas:** naujam plėtiniui — **Items -> + New item** ir įkelk `<ext>.zip`; esamam plėtiniui (pvz., v1.0.0 -> v1.1.0) — **Package -> Upload new package**.
+2. **Store Listing skirtukas:**
+   - Užpildyk **Description\*** (pilnas SEO aprašas anglų k.).
+   - **Category\*:** `Productivity` (*Workflow & Planning* arba *Tools*).
+   - **Language\*:** `English`.
+   - Įkelk **Store icon\*** (`128×128`), bent 1 **Screenshot\*** (`1280×800`, 24-bit PNG be permatomumo), **Small promo tile** (`440×280`, 24-bit PNG be permatomumo) ir **Marquee promo tile** (`1400×560`, 24-bit PNG be permatomumo).
+   - Laukus *Global promo video*, *Official URL*, *Homepage URL*, *Support URL* palik tuščius; *Mature content* — išjungtą.
+3. **Privacy Practices skirtukas (kritiška greitam patvirtinimui):**
+   - **Single purpose description\*:** 1 sakinys anglų k., ką tiksliai daro plėtinys.
+   - **Permission justification\*:** atskiras 1 sakinio paaiškinimas kiekvienam `manifest.json` leidimui (`activeTab`, `scripting`, `storage` ir kt.).
+   - **Are you using remote code?:** privalomai pasirink **`No, I am not using remote code`**.
+   - **Data usage:** visus **9 viršutinius duomenų rinkimo kvadratėlius palik TUŠČIUS (nepažymėtus)**; visus **3 apatinius patvirtinimo kvadratėlius** (*I certify that the following disclosures are true*) **PAŽYMĖK varnelėmis (✅)**.
+   - **Privacy policy URL\*:** įklijuok to plėtinio GitHub Gist URL.
+4. **Pateikimas:** spausk **Save draft** -> **Submit for review** -> pažymėk **Publish automatically after it has passed review** (patikra paprastai užtrunka 24–72 val.).
+
+---
+
+## 4. Sudiegimas ir publikavimas į Microsoft Edge Add-ons
+
+Microsoft Edge parduotuvė priima **tą patį `<ext>.zip` archyvą**, registracija kainuoja **$0**, konkurencija yra ~10 kartų mažesnė nei Chrome, o korporatyviniai darbuotojai masiškai naudoja būtent Edge.
+
+### 4.1. Lokalus testavimas Edge naršyklėje
+1. Atidaryk `edge://extensions/` ir kairiajame meniu įjunk **Developer mode**.
+2. Paspausk **Load unpacked** ir pasirink plėtinio aplanką. (Pastaba: po pakeitimų būtinai paspausk **Reload** prie plėtinio ir perkrauk aktyvų skirtuką, nes Edge stipriai kešuoja seną popup/engine kodą).
+
+### 4.2. Kūrėjo paskyra Partner Center
+- Pultas: `https://partner.microsoft.com/en-us/dashboard/microsoftedge/overview` (tiesioginė registracija: `https://partner.microsoft.com/en-us/dashboard/microsoftedge/public/login?ref=dd`).
+- **Account type:** `Individual` ($0), **Publisher display name:** `Silent Software`.
+- Užsiregistravus per `Programs` / `My access -> Microsoft Edge`, kairysis Partner Center meniu dėl kešavimo gali atsinaujinti ne iš karto — tokiu atveju atidaryk tiesioginį `overview` URL viršuje.
+- Jei iššoka paskyros verifikacijos langas (*Request verification code*), į **Product ID** įrašyk jau užregistruoto Chrome Web Store įskiepio ID (pvz., `oejpnpkomjknngkoppafigbbnkhiclah`), įvesk savo el. paštą ir patvirtink gautą kodą.
+
+### 4.3. Plėtinio publikavimo žingsniai
+1. Paspausk **+ Create new extension** ir įvesk SEO optimizuotą **Extension Name** (pvz., `Easy Scraper — Export Tables & Search Results`).
+2. **Packages:** įkelk tą patį `<ext>.zip` failą.
+3. **Availability:** palik matomą visoms rinkoms (*Public*).
+4. **Properties:** pasirink **Category\*** -> `Productivity` (arba *Search Tools* / *Developer Tools*); *Website* ir *Support contact* gali likti tušti; *Mature content* — nepažymėta. Spausk **Save**.
+5. **Privacy:** įklijuok GitHub Gist **Privacy policy URL**; į klausimą *Does your extension collect personal data?* pasirink **No**.
+6. **Store listings:**
+   - Įklijuok tą patį anglišką **Description**.
+   - Įkelk ekrano nuotraukas (`1280×800`) ir reklaminį paveikslėlį (`small_promo_440x280.png`).
+   - Užpildyk **Search terms** laikantis griežtų Microsoft ribojimų:
+     - Ne daugiau kaip **7 frazės**;
+     - Ne daugiau kaip **30 simbolių** vienoje frazėje;
+     - Ne daugiau kaip **21 atskiras žodis** sudėjus visas frazes kartu (pvz., 7 frazės po 2–3 žodžius = 18 žodžių).
+7. Kai kairiajame meniu visi skyriai pažymėti žaliomis varnelėmis (✅), spausk **Publish**.
+
+---
+
+## 5. Monetizacija ir produkto paruošimas Gumroad platformoje
+
+Kiekvienam plėtiniui Gumroad platformoje kuriamas atskiras skaitmeninis licencijos raktų produktas.
+
+### 5.1. Produkto sukūrimas (`Product` skirtukas)
+1. Eik į Gumroad **Products -> New product**:
+   - **Name:** `<Extension Name> PRO — Lifetime License Key` (pvz., `Focus Reader PRO — Lifetime License Key`).
+   - **Type:** `Digital product`.
+   - **Price:** `€9.99` (arba `$9.99` vienkartinis mokestis). Spausk **Next: Customize**.
+2. Užpildyk **Product** langą:
+   - **Description:** įklijuok Gumroad pardavimo aprašą (*WHAT YOU GET* + *HOW TO ACTIVATE*).
+   - **Cover:** įkelk `gumroad_cover_1280x720.png` (`1280×720 px`).
+   - **Thumbnail:** įkelk `gumroad_thumbnail_800x800.png` (`800×800 px`).
+   - **Product info:**
+     - *Call to action:* `Buy this` arba `I want this!`
+     - *Summary:* 1 sakinio vertės santrauka.
+     - *Additional details (+ Add detail, 3 eilutės):*
+       1. `License` -> `Lifetime (One-time payment)`
+       2. `<Limit Name, pvz. Row Limit>` -> `Unlimited ...`
+       3. `Delivery` -> `Instant License Key`
+   - **Integrations:** visus jungiklius (Discord, Circle ir kt.) **palik IŠJUNGTUS**.
+   - **Pricing:** **išjunk** `Allow customers to pay what they want` (kad kaina būtų fiksuota ir pirkimas vyktų 1 paspaudimu greičiau).
+   - **Versions** ir **Settings:** visus 6 papildomus jungiklius palik **išjungtus**, *Custom domain* — tuščią.
+   - Spausk **Save and continue**.
+
+### 5.2. Licencijos raktų generatoriaus įjungimas (`Content` skirtukas — KRITIŠKA)
+1. Viršutinėje **Content** redaktoriaus juostoje paspausk **`Insert ⌄`** -> pasirink **`License key`** (baltame plote atsiras automatinis unikalių licencijos raktų generatorius kiekvienam pardavimui).
+2. Tiesiai po *License key* bloku įklijuok 4 eilučių aktyvavimo instrukciją pirkėjui:
+   ```text
+   Thank you for upgrading to <Extension Name> PRO!
+
+   How to activate your Lifetime License Key:
+   1. Open the <Extension Name> extension in your Chrome or Edge browser.
+   2. Click the Key icon (🔑) in the top-right corner of the popup.
+   3. Paste the License Key shown above and click "✓".
+   ```
+3. Spausk **Publish and continue** ir nusikopijuok sugeneruotą trumpą produkto kodą (*permalink*, pvz., `unptmq` iš `https://arturian534.gumroad.com/l/unptmq`).
+4. Įrašyk šį kodą į plėtinio `popup.js` (`CHECKOUT_URL` su `?wanted=true` ir `GUMROAD_PRODUCT_ID`), iš naujo sugeneruok `<ext>.zip` ir atnaujink Chrome bei Edge parduotuvėse.
+5. Gumroad kairiajame meniu **Payouts** įsitikink, kad suvesta banko sąskaita (IBAN) automatinėms išmokoms.
+
+---
+
+## 6. Kokius aprašus reikia paruošti kiekvienam plėtiniui (Copywriting Checklist)
+
+Ruošiant bet kurį `auto-capital` plėtinį publikavimui, agentas privalo paruošti ir išsaugoti plėtinio `README.md` faile šiuos **7 tekstinius blokus (anglų kalba)**:
+
+1. **`manifest.json` `description` (`<= 132` simboliai):**
+   - Trumpas, aiškus sakinys su pagrindiniu raktažodžiu ir „one click“ arba „automatically“ nauda.
+2. **Store SEO Title (Chrome & Edge pavadinimas):**
+   - Formatas: `<Brand Name> — <Primary Keyword & Core Benefit>` (pvz., `Focus Reader — Clean Distraction-Free Article View`, `Gmail Trimless — Auto-Expand Clipped Emails`).
+3. **Chrome & Edge Store Full Description:**
+   - 1–2 įvadinės pastraipos (kokią problemą ir kam sprendžia įrankis, su natūraliais paieškos raktažodžiais).
+   - `KEY FEATURES:` (5 punktai su `•`: pagrindinė funkcija, greitis/eksportas, patogumas, *Minimalist Icon-First UI* su 6 kalbomis, *100% Local & Private*).
+   - `HOW TO USE:` (3 trumpi sunumeruoti žingsniai `1. ... 2. ... 3. ...`).
+4. **Chrome Privacy Practices atsakymai:**
+   - `Single purpose description` (1 sakinys).
+   - `Permission justification` kiekvienam `manifest.json` leidimui atskirai (`activeTab`, `scripting`, `storage`, `host_permissions`).
+5. **Microsoft Edge Search Terms:**
+   - Tiksliai apskaičiuotos `<= 7` paieškos frazės, kiekviena `<= 30` simbolių, bendras žodžių skaičius per visas frazes **`<= 21` žodis**.
+6. **Privacy Policy (`PRIVACY_POLICY.md` viešam GitHub Gist):**
+   ```markdown
+   # Privacy Policy for <Extension Name>
+
+   **Last updated:** <Month Year>
+
+   <Extension Name> ("the Extension") is developed by Silent Software.
+
+   ## 1. Data Collection and Usage
+   <Extension Name> operates **100% locally** within your web browser. We **do not** collect, store, transmit, or share any personal data, browsing history, or website content on any external servers.
+
+   ## 2. Permissions
+   - **<permission>**: Used solely to <exact local action when triggered by the user>.
+
+   ## 3. Optional PRO License Verification
+   If you choose to activate a PRO license key, the key you enter is sent directly to Gumroad's verification API solely to validate your purchase.
+
+   ## 4. Third-Party Sharing
+   No user or browsing data is ever sold or transferred to third parties.
+   ```
+7. **Gumroad aprašų rinkinys:**
+   - **Gumroad Description:** įžanginis sakinys (`Unlock UNLIMITED ... with a one-time Lifetime PRO License Key.`), `WHAT YOU GET:` (5 punktai) ir `HOW TO ACTIVATE:` (3 žingsniai su `🔑` ir `✓`).
+   - **Gumroad Summary:** 1 sakinys po pirkimo mygtuku (`Instant Lifetime PRO License Key for <Extension> (Chrome & Edge). Unlocks <benefit>.`).
+   - **Gumroad Content Note:** 4 eilučių padėka ir aktyvavimo instrukcija po `License key` bloku.
+
+---
+
+## 7. Kokius paveikslėlius reikia sukurti kiekvienam plėtiniui (Visual Assets Checklist)
+
+Etaloniniai pavyzdžiai yra `easy-scraper/` ir `easy-scraper/img/`. Kiekvienam plėtiniui reikalingas šis **pilnas vizualų rinkinys**:
+
+### 7.1. Plėtinio paketo ikonos (laikomos `<ext>/` šaknyje, įtraukiamos į `.zip`)
+| Failas | Matmenys | Formatas | Paskirtis |
+|---|---|---|---|
+| `icon16.png` | `16 × 16 px` | PNG su permatomu fonu (RGBA) | Naršyklės įrankių juosta (toolbar) |
+| `icon48.png` | `48 × 48 px` | PNG su permatomu fonu (RGBA) | `chrome://extensions` ir `edge://extensions` valdymo langas |
+| `icon128.png` | `128 × 128 px` | PNG su permatomu fonu (RGBA) | Diegimo langas ir Web Store paketo ikona |
+
+### 7.2. Parduotuvių ir Gumroad grafika (laikoma `<ext>/img/`, NEĮTRAUKIAMA į `.zip`)
+| Failas | Matmenys | Griežtas formato reikalavimas | Kur keliamas ir ką vaizduoja |
+|---|---|---|---|
+| `store_icon_128x128.png` | `128 × 128 px` | PNG su permatomu fonu (`96×96 px` centrinė ikona + `16 px` permatomos paraštės) | **Chrome Web Store -> Store icon\*** |
+| `store_screenshot_1280x800.png` *(1–3 vnt.)* | `1280 × 800 px` | **24-bit PNG BE permatomumo (`RGB`, no alpha)** arba JPEG | **Chrome & Edge -> Screenshots\***: tamsus fonas, realus tamsus plėtinio popup + puslapio pavyzdys ir 3–4 ryškūs naudos punktai |
+| `small_promo_440x280.png` | `440 × 280 px` | **24-bit PNG BE permatomumo (`RGB`, no alpha)** arba JPEG | **Chrome -> Small promo tile** ir **Edge -> Promotional tile** (rodoma paieškos ir katalogo kortelėse, smarkiai didina paspaudimus) |
+| `marquee_promo_1400x560.png` | `1400 × 560 px` | **24-bit PNG BE permatomumo (`RGB`, no alpha)** arba JPEG | **Chrome -> Marquee promo tile**: didysis reklaminis baneris su logotipu, pagrindine verte ir `Silent Software` prierašu |
+| `gumroad_thumbnail_800x800.png` | `800 × 800 px` | PNG / JPEG kvadratas (Gumroad min. `600×600 px`) | **Gumroad -> Thumbnail**: stambi plėtinio ikona + auksinis `PRO` akcentas tamsiame fone |
+| `gumroad_cover_1280x720.png` | `1280 × 720 px` | PNG / JPEG (16:9 kraštinių santykis) | **Gumroad -> Cover**: plėtinio PRO skydelio vaizdas, auksinis atrakinimo akcentas ir *Lifetime License* vertė |
+
+### 7.3. Techninė paveikslėlių patikros taisyklė agentams
+- **Alfa kanalo klaida:** Chrome Web Store atmeta `1280×800`, `440×280` ir `1400×560` PNG failus, jei juose yra `RGBA` permatomumo sluoksnis. Kuriant ar apdorojant šiuos failus su Python (`Pillow`) ar Node.js, privaloma konvertuoti į `RGB` (`image.convert('RGB')`), kad PNG būtų tikras **24-bit be alpha**.
+- **Matmenų ir vizualo patikra:** prieš atiduodant paveikslėlius, patikrink tikslius pikselių matmenis ir peržiūrėk vizualiai, kad tekstai nebūtų nukirpti, nesilietų prie kraštų ir išlaikytų vieningą tamsią `Silent Software` estetiką (`#14171a` / `#10b981` / `#f59e0b`).
+
+---
+
+## 8. Srauto pritraukimas be bendravimo ir darbo eiga agentui
+
+### Be-kontakčio marketingo kanalai (po publikavimo)
+1. **Chrome Web Store & Edge Add-ons SEO (nemokamas srautas):** tikslūs raktažodžiai įskiepio pavadinime, pirmose `Description` eilutėse ir 7 Edge `Search terms` frazėse + ryškus `small_promo_440x280.png`.
+2. **Mikro-biudžeto Google Search Ads ($5/d., tik *Desktop*):** tikslinės paieškos frazės žmonėms, ieškantiems konkretaus sprendimo ar konkurento alternatyvos (pvz., `"export html table to excel"`, `"instant data scraper alternative"`), vedančios tiesiai į oficialų Chrome Web Store puslapį.
+3. **Alternatyvų katalogai ($0):** įtraukimas į *AlternativeTo.net* ir nišinius įrankių katalogus kaip greita, švari, privatumą sauganti alternatyva.
+4. **Portfelio kryžminis pardavimas ir PRO paketas (*Bundle*):** išleidus visus 4 įrankius, Gumroad platformoje sukurti bendrą `Silent Software Productivity Bundle — All PRO Keys` paketą (pvz., `€19.99`), o atskirų produktų Gumroad puslapiuose ir `README` aprašuose pridėti nuorodas į kitus `Silent Software` plėtinius.
+
+### Naujų plėtinių idėjų atrankos filtras („Fast Follower“ 1★–2★ metodas)
+Ieškant sekančių `auto-capital` įrankių idėjų, taikomi 4 griežti kriterijai:
+1. **Įrodyta paklausa:** Chrome Web Store jau yra analogų su `10,000–200,000+` aktyvių vartotojų.
+2. **Konkurentų silpnybė (1★ ir 2★ atsiliepimų analizė):** populiarūs analogai yra apleisti, perkrauti reklamomis/registracijomis, prašo perteklinių leidimų, lūžta ant naujo svetainių dizaino arba įvedė brangias mėnesines prenumeratas.
+3. **100 % lokali architektūra (0 € serverių kaštų):** problema išsprendžiama grynai naršyklės DOM / JS lygyje be jokio savo backend serverio ar mokamų trečiųjų šalių API (jokių trapių *Thin AI Wrappers*).
+4. **Testuojamumas be specifinių korporatyvinių ribojimų:** pirmenybė įrankiams, kuriuos galima greitai testuoti bet kuriose viešose svetainėse (Wikipedia, Google, naujienų portaluose, el. parduotuvėse).
+
+### Darbo seka DI agentui ruošiant kitą plėtinį (`focus-reader`, `gmail-unclip`, `speed-controller` ar naują)
+1. **Auditas ir kodas:** patikrink `manifest.json` (MV3, EN aprašas, minimalūs leidimai, ikonos), perkelk UI į *Icon-First Dark UI* su 6 kalbų `I18N`, `?` legenda ir `🔑` Gumroad PRO raktų patikra (`chrome.storage.local`, jei naudojamas `content.js`).
+2. **Ikonos ir vizualai:** sugeneruok `icon16.png`, `icon48.png`, `icon128.png` šaknyje bei visus 6 parduotuvių/Gumroad paveikslėlius `<ext>/img/` aplanke (patikrink `RGB` no-alpha ir matmenis).
+3. **Aprašai ir pakavimas:** surašyk į `<ext>/README.md` paleidžiamą `.zip` pakavimo komandą bei visus 7 aprašų blokus (Store Listing, Privacy Practices, Edge Search Terms, Privacy Policy Gist tekstą, Gumroad tekstus) ir patikrink, kad `.zip` archyvo šaknyje būtų tik produkciniai plėtinio failai.
+4. **Naršyklė Playwright automatizacijai:** jei agentui reikia su Playwright atsidaryti išorines svetaines (Gumroad, Gist, Chrome Web Store, Edge Partner Center ar testuojamus puslapius), naudoti **Brave** naršyklę (`executablePath` į `brave.exe`), o jei jos nėra — **Chrome** (`channel: 'chrome'`).
