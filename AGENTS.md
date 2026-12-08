@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | `easy-scraper/` | **Easy Scraper** | `1.1.0` | **Etaloninis projektas (PARUOŠTAS)** — Chrome ID `oejpnpkomjknngkoppafigbbnkhiclah`, Edge ID `113c6a7b-1968-4d32-8b1a-64e3e7203862`, Gumroad `unptmq` (€9.99) | Naudoti kaip kodo, UI, tekstų ir paveikslėlių šabloną kitiems įrankiams. v1.2 idėja: *Auto-Scroll & Multi-Page Append*. |
 | `focus-reader/` | **Focus Reader** | `1.0.0` | Prototipas (LT UI, be ikonų ir PRO) | Sukurti ikonas, pervesti į *Icon-First* + 6 kalbų UI su `?` ir `🔑` skydeliais, įdiegti Freemium + Gumroad PRO, paruošti aprašus ir 7 paveikslėlius. |
-| `gmail-unclip/` | **Gmail Trimless** | `1.0.0` | Prototipas (be ikonų ir PRO, yra darbinis `tst.txt`) | Pašalinti `tst.txt` iš leidybinio srauto, sukurti ikonas, daugiakalbį popup su išskleistų laiškų skaitikliu + Freemium (`chrome.storage.local`), paruošti aprašus ir 7 paveikslėlius. |
+| `gmail-unclip/` | **Gmail Trimless** | `1.0.0` | Prototipas (be ikonų ir PRO) | Sukurti ikonas, daugiakalbį popup su išskleistų laiškų skaitikliu + Freemium (`chrome.storage.local`), paruošti aprašus ir 7 paveikslėlius. |
 | `speed-controller/` | **Speed Controller** | `1.0.0` | Prototipas (LT `manifest.json` ir UI, be ikonų ir PRO) | Išversti `manifest.json` ir UI į EN + 6 kalbas, pridėti ikonas, įdiegti Freemium (`chrome.storage.local`) + Gumroad PRO, sutvarkyti leidimus, paruošti aprašus ir 7 paveikslėlius. |
 
 ### Techninė kodo audito atmintinė esamiems plėtiniams
@@ -300,7 +300,7 @@ Etaloniniai pavyzdžiai yra `easy-scraper/` ir `easy-scraper/img/`. Kiekvienam p
 
 ### 7.3. Techninė paveikslėlių patikros taisyklė agentams
 - **Alfa kanalo klaida:** Chrome Web Store atmeta `1280×800`, `440×280` ir `1400×560` PNG failus, jei juose yra `RGBA` permatomumo sluoksnis. Kuriant ar apdorojant šiuos failus su Python (`Pillow`) ar Node.js, privaloma konvertuoti į `RGB` (`image.convert('RGB')`), kad PNG būtų tikras **24-bit be alpha**.
-- **Matmenų ir vizualo patikra:** prieš atiduodant paveikslėlius, patikrink tikslius pikselių matmenis ir peržiūrėk vizualiai, kad tekstai nebūtų nukirpti, nesilietų prie kraštų ir išlaikytų vieningą tamsią `Silent Software` estetiką (`#14171a` / `#10b981` / `#f59e0b`).
+- **Matmenų ir vizualo patikra:** prieš atiduodant paveikslėlius, patikrink tikslius pikselių matmenis ir peržiūrėk vizualiai, kad tekstai nebūtų nukirpti (ypač prie dešinėje esančio popup rėmelio), nesilietų prie kraštų ir išlaikytų vieningą tamsią `Silent Software` estetiką (`#14171a` / `#10b981` / `#f59e0b`). Jei paveikslėlių generavimui naudojamas OpenCV (`cv2.putText` su Hershey šriftais), tekstuose naudok tik gryną ASCII (`-` arba `|`, o ne UTF-8 brūkšnį `—` ar `•`), nes ne ASCII simbolius Hershey šriftas paverčia į `???`.
 
 ---
 
@@ -362,7 +362,7 @@ Ieškant sekančių `auto-capital` įrankių idėjų, taikomi 4 griežti kriteri
 - Po submit patikrink `.../packages/dashboard`: turi būti `In review`, o ne `In draft`.
 
 ### 9.4. Gumroad
-- Cover ir Thumbnail įkeliami per `https://gumroad.com/products/<permalink>/edit`; po įkėlimo būtinai `Save changes`.
+- Cover ir Thumbnail įkeliami tik atitinkamose **Cover** ir **Thumbnail** skiltyse per `https://gumroad.com/products/<permalink>/edit` (nedėk viršelio paveikslėlio papildomai į `Description` tekstinį lauką, nes tuomet viešame puslapyje po pagrindiniu Cover baneriu tas pats paveikslėlis atvaizduojamas antrą kartą); po įkėlimo būtinai `Save changes`.
 - Patikra be prisijungimo: `curl -sL https://arturian534.gumroad.com/l/<permalink>` ir `data-page` JSON — `props.product.seller.name`, `props.product.price_cents` + `currency_code`, `cover_url`/`thumbnail_url`.
 - Profilio vardas: `https://gumroad.com/settings/profile` → `Update profile`; patikra tame pačiame `data-page` (`seller.name`).
 - License key blokas: `Content` skirtukas → `Insert → License key`; po juo 4 eilutės aktyvavimo instrukcijos. `GUMROAD_PRODUCT_ID` turi būti vidinis `product.id`, ne permalink.
