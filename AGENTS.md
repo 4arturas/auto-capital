@@ -386,8 +386,24 @@ Ieškant sekančių `auto-capital` įrankių idėjų, taikomi 4 griežti kriteri
 ### 9.7. Galutinės būsenos patikros šablonas
 ```text
 CWS:     https://chrome.google.com/webstore/devconsole/<publisher>/<extension-id>/edit  → Status: Pending review
-Edge:    https://partner.microsoft.com/en-us/dashboard/microsoftedge/<extension-id>/packages/dashboard → Extension status: In review
+         (be logino) https://chromewebstore.google.com/detail/<slug>/<extension-id>  → Version / Updated data
+Edge:    https://partner.microsoft.com/en-us/dashboard/microsoftedge/<extension-id>/packages/dashboard
+         → "UPDATE - <Extension> Version <x> | In review" + publikuota "Version <x> | Live"
 Gumroad: curl -sL https://arturian534.gumroad.com/l/<permalink> → data-page JSON: seller.name, price, cover, thumbnail
 Gist:    curl -sL https://gist.githubusercontent.com/<user>/<gist-id>/raw → "Optional PRO License Verification"
 Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
 ```
+
+### 9.8. Kosmetinių atnaujinimų operacijos (Gumroad viršelis, CWS/Edge screenshot)
+- **Gumroad viršelio keitimas:** `Add cover` → dialogas „Upload images or videos“ → būtinai spausk **„Computer files“** (ne „External link“) ir įkelk per `page.waitForEvent('filechooser')`. **Nenaudok `input[type=file]` tiesiogiai:** pirmas toks input priklauso `Description` redaktoriui, todėl paveikslėlis įsiterps į aprašymą ir viešoje puslapyje atsiras dubliuotas `<figure><img>`.
+- **Naujo viršelio aktyvavimas:** įkeltas viršelis atsiranda kaip papildoma kortelė `[role=tablist][aria-label="Product covers"] [role=tab]`; pirmiausia spausk ant naujos kortelės (`aria-selected="true"`), tada užvesk pelę ant seno viršelio ir spausk raudoną `[data-remove-cover]` X (patvirtinimo nėra), galiausiai `Save changes`.
+- **Viršelio patikra:** `data-page` → `covers[0].original_url`; atsisiuntus failą, `Pillow` `ImageChops.difference` su repo failu turi duoti `bbox=None` (arba `mean diff = 0.0`). `description_html` turi prasidėti `<p>Unlock ...`, o ne `<figure><img`.
+- **Dubliuoto aprašymo paveikslėlio šalinimas:** redaktoriuje spausk ant `<img>` ir `Delete`; patikrink, kad `innerHTML` prasideda `<p>` ir nebeliko `node-image`.
+- **CWS screenshot keitimas (`devconsole` → Store listing):** failų input eilė yra `[Store icon, Screenshot add, Small promo, Marquee]`; `setInputFiles` į screenshot input **prideda naują** screenshot (Screenshot 3), o ne pakeičia esamą. Teisinga seka: `[aria-label="Remove image Screenshot 1"]` → dialoge spausk **„Remove“** → įkelk naują failą → `[aria-label="Reorder image move left: Screenshot N"]`, kol naujas atsidurs pirmas → `Save draft` (pasirodo „Item saved.“) → `Submit for review` → dialoge palik varnelę „Publish automatically after it has passed review“ → dar kartą `Submit for review`. Rezultatas: `Status: Pending review`, bet publikuota versija lieka gyva.
+- **CWS sesijos expiry:** devconsole nukreipia į Google `Verify that it's you` (`accounts.google.com/v3/signin/confirmidentifier`). To apeiti negalima — reikia, kad vartotojas tame pačiame automatizavimo Chrome lange įvestų slaptažodį ir 2FA; po to URL pats grįžta į `devconsole`.
+- **Edge listings screenshot keitimas, kai paketo atnaujinimas jau `In review`:** `.../listings` → „Edit details“ → `[aria-label^="Delete screenshot"]` (patvirtink) → `Add Image` (file input `multiple=false`, failai po vieną) → `Save draft` → `Close` → header `Publish` → `.../submission` (`#testerInfoNo`, certification notes) → `Publish`. Listing pateikimas yra atskiras nuo paketo, todėl saugus ir nekeičia jau vykstančios paketo peržiūros; dashboard rodys `UPDATE - ... | In review`, o publikuota versija liks `Live`.
+- **Versijos patikra be logino:** CWS viešas puslapis rodo `Version` ir `Updated` datą; realiai platinamą versiją galima patikrinti per CRX:
+  ```bash
+  curl -sL "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=<ver>&acceptformat=crx2,crx3&x=id%3D<extension-id>%26uc" -o cws.crx
+  # CRX → ZIP (ieškok 'PK\x03\x04'), tada: unzip -p cws.zip manifest.json
+  ```
