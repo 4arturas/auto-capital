@@ -24,15 +24,12 @@
 | Aplankas | Pavadinimas | Versija | Būsena | Ką dar reikia atlikti iki pilnos monetizacijos |
 |---|---|---|---|---|
 | `easy-scraper/` | **Easy Scraper** | `1.1.0` | **Etaloninis projektas (PARUOŠTAS)** — Chrome ID `oejpnpkomjknngkoppafigbbnkhiclah`, Edge ID `113c6a7b-1968-4d32-8b1a-64e3e7203862`, Gumroad `unptmq` (€9.99) | Naudoti kaip kodo, UI, tekstų ir paveikslėlių šabloną kitiems įrankiams. v1.2 idėja: *Auto-Scroll & Multi-Page Append*. |
-| `focus-reader/` | **Focus Reader** | `1.0.0` | Prototipas (LT UI, be ikonų ir PRO) | Sukurti ikonas, pervesti į *Icon-First* + 6 kalbų UI su `?` ir `🔑` skydeliais, įdiegti Freemium + Gumroad PRO, paruošti aprašus ir 7 paveikslėlius. |
-| `gmail-unclip/` | **Gmail Trimless** | `1.0.0` | Prototipas (be ikonų ir PRO) | Sukurti ikonas, daugiakalbį popup su išskleistų laiškų skaitikliu + Freemium (`chrome.storage.local`), paruošti aprašus ir 7 paveikslėlius. |
-| `speed-controller/` | **Speed Controller** | `1.0.0` | Prototipas (LT `manifest.json` ir UI, be ikonų ir PRO) | Išversti `manifest.json` ir UI į EN + 6 kalbas, pridėti ikonas, įdiegti Freemium (`chrome.storage.local`) + Gumroad PRO, sutvarkyti leidimus, paruošti aprašus ir 7 paveikslėlius. |
+| `lead-extractor/` | **Lead Extractor** | `1.0.0` | **Pilnai paruoštas publikavimui** (MV3 kodas, 6 kalbos, Multi-Page List, ikonos, 7 CWS/Edge/Gumroad vizualai ir visi aprašai `lead-extractor/README.md`) | Publikuoti per `opencode` pagal [`OPENCODE_TASK.md`](./OPENCODE_TASK.md): sukurti Privacy Gist + Gumroad produktą (€9.99), įrašyti `GUMROAD_PRODUCT_ID` į `popup.js`, supakuoti `.zip` ir pateikti į Chrome Web Store bei Microsoft Edge Add-ons. |
 
-### Techninė kodo audito atmintinė esamiems plėtiniams
+*(Ankstesni bendriniai B2C prototipai `focus-reader/`, `gmail-unclip/` ir `speed-controller/` pašalinti kaip silpnos monetizacijos kryptys su didele nemokama konkurencija — portfelis fokusuojamas tik į B2B / duomenų eksporto ir darbo našumo mikro-įrankius.)*
+
+### Techninė kodo audito atmintinė
 - **`easy-scraper/` (etaloninis licencijos patikros šablonas):** `popup.js` naudoja tikrą vidinį Gumroad `GUMROAD_PRODUCT_ID = 'oonvDqnDc_DQeaC7upUTBw=='` (ne trumpąjį URL `unptmq`, nes Gumroad `/v2/licenses/verify` priima tik vidinį `product.id`), o `verifyLicenseKey()` `try` bloke iškart grąžina `Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked)` ir offline regex palieka tik `catch` blokui (žr. 2.4 skiltį).
-- **`focus-reader/`:** `popup.js` kintamieji (`isActive`, `currentFontSize`, `currentTheme`) dabar saugomi tik laikinoje atmintyje ir nusiresetina kaskart uždarius popup — privaloma juos saugoti `localStorage` ir atidarius popup patikrinti aktyvaus skirtuko `#focus-reader-overlay` būseną; `reader-engine.js` privalo turėti idempotentiškumo apsaugą (`window.__focusReaderInitialized`), kad pakartotinis `executeScript` neregistruotų dubliuotų `onMessage` klausytojų.
-- **`gmail-unclip/`:** `content.js` selektoriuje `'[aria-label="Show trimmed content"], .adL, .ajT'` klasė `.adL` Gmail DOM'e žymi visą laiško konteinerį, o ne trijų taškų mygtuką (`.ajT`). Įvedant dienos limitą `.adL` būtina pašalinti (kad limitas nebūtų eikvojamas ant neiškirptų laiškų) ir tiksliai taikyti į `.ajT` / trijų taškų išskleidimo mygtuką nepriklausomai nuo Gmail sąsajos kalbos; `manifest.json` pašalinti tuščią `"host_permissions": []` ir pridėti `"permissions": ["storage"]`.
-- **`speed-controller/`:** `manifest.json` pašalinti perteklinius `"activeTab"` ir `"scripting"` leidimus (nes `content.js` jau kraunamas per `content_scripts`) ir pakeisti į `"permissions": ["storage"]`; `content.js` spartiesiems klavišams papildomai ignoruoti `select` bei `Shadow DOM` įvesties elementus (`e.composedPath()`) ir riboti greitį pagal `chrome.storage.local` PRO vėliavėlę.
 
 ---
 
@@ -50,8 +47,8 @@ Etaloninė realizacija gyvena `easy-scraper/manifest.json`, `easy-scraper/popup.
 2. **Angliški metaduomenys:** `"name"` ir `"description"` (`<= 132` simboliai) **privalo būti anglų kalba** ir turėti pagrindinius paieškos raktažodžius.
 3. **Minimalūs leidimai (*Least Privilege*):**
    - Kur tik įmanoma, naudok tik `["activeTab", "scripting"]` ir injektuok skriptą per `chrome.scripting.executeScript` vartotojui paspaudus ikoną — tokie plėtiniai Google ir Microsoft patikrą praeina per 24–72 val.
-   - Jei plėtinys privalo veikti automatiškai fone per `content_scripts` (pvz., `gmail-unclip` su `https://mail.google.com/*` arba `speed-controller`), ribok `matches` iki siauriausio būtino domeno arba paruošk tikslų 1 sakinio pagrindimą *Privacy* skiltims.
-   - Jei PRO būseną turi matyti `content_scripts` (pvz., `gmail-unclip`, `speed-controller`), pridėk `"storage"` leidimą ir saugok PRO vėliavėlę `chrome.storage.local` (nes `popup.js` `localStorage` nėra pasiekiamas `content.js` puslapio kontekste!).
+   - Jei plėtinys privalo veikti automatiškai fone per `content_scripts`, ribok `matches` iki siauriausio būtino domeno arba paruošk tikslų 1 sakinio pagrindimą *Privacy* skiltims.
+   - Jei PRO būseną turi matyti `content_scripts`, pridėk `"storage"` leidimą ir saugok PRO vėliavėlę `chrome.storage.local` (nes `popup.js` `localStorage` nėra pasiekiamas `content.js` puslapio kontekste!).
 4. **Jokio išorinio kodo (*Zero Remote Code*):** draudžiama krauti išorinius `.js` ar CSS iš CDN, naudoti `eval()` ar telemetriją/analitiką. Visos SVG ikonos ir stiliai turi būti pačiame pakete.
 5. **Ikonų registracija:** privalomai nurodyk `16`, `48`, `128` PNG failus tiek po `"icons"`, tiek po `"action.default_icon"`.
 
@@ -65,9 +62,7 @@ Etaloninė realizacija gyvena `easy-scraper/manifest.json`, `easy-scraper/popup.
 ### 2.4. Freemium + Gumroad PRO licencijos patikra (be savo serverio)
 1. **Freemium balansas:** nemokama versija turi iš karto duoti realią naudą (kad vartotojas įsitikintų kokybe), bet viršijus limitą aiškiai parodyti užrakintą vertę (klikabilus auksinis `limit-banner`, pvz., `🔒 +70 | PRO →`, atidarantis `pro-panel`):
    - `easy-scraper`: nemokamai iki **15 eilučių** eksportui; PRO — neribotai.
-   - `focus-reader` (rekomenduojama): nemokamai bazinis šviesus skaitymo režimas; PRO — *Dark* / *Sepia* temos, šrifto dydžio ir pločio nustatymų įsiminimas, švarus eksportas į PDF / spausdinimą.
-   - `gmail-unclip` (rekomenduojama): nemokamai iki **25 automatinių išskleidimų per dieną**; PRO — neribotas automatinis išskleidimas + išskleistų laiškų skaitiklis.
-   - `speed-controller` (rekomenduojama): nemokamai greitis `0.5x–2.0x`; PRO — ekstremalus diapazonas `0.1x–16.0x`, pasirinktiniai spartieji klavišai ir greičio įsiminimas konkrečiam domenui (pvz., YouTube).
+   - Naujiems B2B / duomenų eksporto įrankiams: nemokamai iki **10–15 įrašų / eksportų**, kad vartotojas iš karto patikrintų duomenų švarą Excel/CSV faile; PRO (€9.99 Lifetime) — neribotas eksportas, automatinis puslapiavimas / sujungimas ir papildomi stulpeliai.
 2. **Privalomos konstantos `popup.js` viršuje:**
    ```javascript
    const FREE_LIMIT = 15;
@@ -130,7 +125,7 @@ echo "✅ Sėkmingai sukurtas: $(pwd)/<ext-folder>.zip"
 
 ### 3.1. Lokalus testavimas naršyklėje
 1. Atidaryk `chrome://extensions/` ir viršuje dešinėje įjunk **Developer mode**.
-2. Paspausk **Load unpacked** ir pasirink konkretų plėtinio aplanką (pvz., `auto-capital/focus-reader`).
+2. Paspausk **Load unpacked** ir pasirink konkretų plėtinio aplanką (pvz., `auto-capital/easy-scraper`).
 3. Po bet kokio kodo pakeitimo paspausk **Reload (↻)** ties plėtinio kortele ir perkrauk testuojamą tinklalapį.
 
 ### 3.2. Kūrėjo paskyros paruošimas (vienkartinis)
@@ -197,7 +192,7 @@ Kiekvienam plėtiniui Gumroad platformoje kuriamas atskiras skaitmeninis licenci
 
 ### 5.1. Produkto sukūrimas (`Product` skirtukas)
 1. Eik į Gumroad **Products -> New product**:
-   - **Name:** `<Extension Name> PRO — Lifetime License Key` (pvz., `Focus Reader PRO — Lifetime License Key`).
+   - **Name:** `<Extension Name> PRO — Lifetime License Key` (pvz., `Easy Scraper PRO — Lifetime License Key`).
    - **Type:** `Digital product`.
    - **Price:** `€9.99` (arba `$9.99` vienkartinis mokestis). Spausk **Next: Customize**.
 2. Užpildyk **Product** langą:
@@ -240,7 +235,7 @@ Ruošiant bet kurį `auto-capital` plėtinį publikavimui, agentas privalo paruo
 1. **`manifest.json` `description` (`<= 132` simboliai):**
    - Trumpas, aiškus sakinys su pagrindiniu raktažodžiu ir „one click“ arba „automatically“ nauda.
 2. **Store SEO Title (Chrome & Edge pavadinimas):**
-   - Formatas: `<Brand Name> — <Primary Keyword & Core Benefit>` (pvz., `Focus Reader — Clean Distraction-Free Article View`, `Gmail Trimless — Auto-Expand Clipped Emails`).
+   - Formatas: `<Brand Name> — <Primary Keyword & Core Benefit>` (pvz., `Easy Scraper — Export Tables & Search Results`).
 3. **Chrome & Edge Store Full Description:**
    - 1–2 įvadinės pastraipos (kokią problemą ir kam sprendžia įrankis, su natūraliais paieškos raktažodžiais).
    - `KEY FEATURES:` (5 punktai su `•`: pagrindinė funkcija, greitis/eksportas, patogumas, *Minimalist Icon-First UI* su 6 kalbomis, *100% Local & Private*).
@@ -310,7 +305,7 @@ Etaloniniai pavyzdžiai yra `easy-scraper/` ir `easy-scraper/img/`. Kiekvienam p
 1. **Chrome Web Store & Edge Add-ons SEO (nemokamas srautas):** tikslūs raktažodžiai įskiepio pavadinime, pirmose `Description` eilutėse ir 7 Edge `Search terms` frazėse + ryškus `small_promo_440x280.png`.
 2. **Mikro-biudžeto Google Search Ads ($5/d., tik *Desktop*):** tikslinės paieškos frazės žmonėms, ieškantiems konkretaus sprendimo ar konkurento alternatyvos (pvz., `"export html table to excel"`, `"instant data scraper alternative"`), vedančios tiesiai į oficialų Chrome Web Store puslapį.
 3. **Alternatyvų katalogai ($0):** įtraukimas į *AlternativeTo.net* ir nišinius įrankių katalogus kaip greita, švari, privatumą sauganti alternatyva.
-4. **Portfelio kryžminis pardavimas ir PRO paketas (*Bundle*):** išleidus visus 4 įrankius, Gumroad platformoje sukurti bendrą `Silent Software Productivity Bundle — All PRO Keys` paketą (pvz., `€19.99`), o atskirų produktų Gumroad puslapiuose ir `README` aprašuose pridėti nuorodas į kitus `Silent Software` plėtinius.
+4. **Portfelio kryžminis pardavimas ir PRO paketas (*Bundle*):** išleidus 3–4 tikslinius B2B įrankius, Gumroad platformoje sukurti bendrą `Silent Software B2B Data Bundle — All PRO Keys` paketą (pvz., `€19.99`), o atskirų produktų Gumroad puslapiuose ir `README` aprašuose pridėti nuorodas į kitus `Silent Software` plėtinius.
 
 ### Naujų plėtinių idėjų atrankos filtras („Fast Follower“ 1★–2★ metodas)
 Ieškant sekančių `auto-capital` įrankių idėjų, taikomi 4 griežti kriterijai:
@@ -319,7 +314,7 @@ Ieškant sekančių `auto-capital` įrankių idėjų, taikomi 4 griežti kriteri
 3. **100 % lokali architektūra (0 € serverių kaštų):** problema išsprendžiama grynai naršyklės DOM / JS lygyje be jokio savo backend serverio ar mokamų trečiųjų šalių API (jokių trapių *Thin AI Wrappers*).
 4. **Paprastas testuojamumas viešose svetainėse:** pirmenybė įrankiams, kuriuos galima greitai testuoti bet kuriose atvirose svetainėse (Wikipedia, Google, naujienų portaluose, el. parduotuvėse).
 
-### Darbo seka DI agentui ruošiant kitą plėtinį (`focus-reader`, `gmail-unclip`, `speed-controller` ar naują)
+### Darbo seka DI agentui ruošiant naują plėtinį
 1. **Auditas ir kodas:** patikrink `manifest.json` (MV3, EN aprašas, minimalūs leidimai, ikonos), perkelk UI į *Icon-First Dark UI* su 6 kalbų `I18N`, `?` legenda ir `🔑` Gumroad PRO raktų patikra (`chrome.storage.local`, jei naudojamas `content.js`).
 2. **Ikonos ir vizualai:** sugeneruok `icon16.png`, `icon48.png`, `icon128.png` šaknyje bei visus 6 parduotuvių/Gumroad paveikslėlius `<ext>/img/` aplanke (patikrink `RGB` no-alpha ir matmenis).
 3. **Aprašai ir pakavimas:** surašyk į `<ext>/README.md` paleidžiamą `.zip` pakavimo komandą bei visus 7 aprašų blokus (Store Listing, Privacy Practices, Edge Search Terms, Privacy Policy Gist tekstą, Gumroad tekstus) ir patikrink, kad `.zip` archyvo šaknyje būtų tik produkciniai plėtinio failai.
