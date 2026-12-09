@@ -10,6 +10,21 @@ echo "Sekmingai sukurtas: $(pwd)/lead-extractor.zip"
 
 ---
 
+## 0. Publikavimo būsena ir ID (2026-12)
+
+| Kanālas | Reikšmė |
+|---|---|
+| **Chrome Web Store ID** | `pejfcfdcamfmmgmcmiogklcehbfdfdmc` |
+| **Chrome Web Store būsena** | `Pending review` (pateikta 2026-12-09, auto-publish įjungtas) |
+| **Edge Product ID (Partner Center)** | `c557144c-7b24-4cd8-aa81-02bb0811c3cc` |
+| **Edge Store ID / CRX ID** | `0RDCKF0HBH09` / `ahdcbggnondfjpogamnnhmhbmimhcflf` |
+| **Edge būsena** | `In review` (pateikta 2026-12-09, versija 1.0.0) |
+| **Gumroad permalink** | `lead-extractor-pro` |
+| **Gumroad internal product ID** | `v6GdedvLfG2IGyvfyx43NQ==` (įrašytas į `popup.js`) |
+| **Privacy Policy Gist** | `https://gist.github.com/4arturas/0c42f3c0fb4ba728bbb128e9df60e8d9` |
+
+---
+
 ## 1. `manifest.json` Description (`<= 132` chars — 104 chars)
 
 ```text
@@ -34,7 +49,7 @@ Lead Extractor is a fast, lightweight, and privacy-first browser extension that 
 Built for sales teams, recruiters, agencies, founders, and researchers, Lead Extractor turns company contact pages, online directories, conference speaker lists, and search results into structured, deduplicated spreadsheet rows in seconds.
 
 KEY FEATURES:
-- Complete Contact Discovery: Automatically detects email addresses (mailto: links, plain text, obfuscated [at]/[dot] patterns, and Cloudflare-protected emails), international and local phone numbers (tel:, WhatsApp, and text), plus LinkedIn, X/Twitter, Instagram, Facebook, GitHub, YouTube, TikTok, and Telegram profile URLs.
+- Complete Contact Discovery: Automatically detects email addresses (mailto: links, plain text, obfuscated [at]/[dot] patterns, and Cloudflare-protected emails), international and local phone numbers (tel:, WhatsApp, and text), plus professional and social media profile URLs from major networks.
 - Instant Type Filtering & Deduplication: Filter detected leads by All, Emails, Phones, or Social links, with automatic removal of duplicate entries and image/asset false positives.
 - 1-Click CSV & Copy to Excel: Download UTF-8 BOM CSV files ready for Microsoft Excel, CRM imports, and databases, or copy in TSV format and paste (Ctrl+V) straight into Excel or Google Sheets.
 - Minimalist Icon-First Dark UI: Clean, distraction-free interface with built-in localization in English, Lithuanian, German, Spanish, French, and Polish.

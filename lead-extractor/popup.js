@@ -1,7 +1,7 @@
 const FREE_LEAD_LIMIT = 15;
 // Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see OPENCODE_TASK.md)
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/lead-extractor-pro?wanted=true';
-const GUMROAD_PRODUCT_ID = '';
+const GUMROAD_PRODUCT_ID = 'v6GdedvLfG2IGyvfyx43NQ==';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
 
 const CSV_HEADER = ['Type', 'Contact', 'Name / Context', 'Domain / Platform', 'Source Title', 'Source URL'];
