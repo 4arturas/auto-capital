@@ -1,148 +1,183 @@
-# Užduotis `opencode` konsoliniam agentui — Naujo plėtinio `Lead Extractor v1.0.0` pilnas publikavimas (Gumroad + GitHub Gist + Chrome Web Store + Microsoft Edge Add-ons)
+# Užduotis `opencode` konsoliniam agentui — Dviejų naujų plėtinių (`Property Exporter v1.0.0` ir `Review Exporter v1.0.0`) pilnas publikavimas (Gumroad + GitHub Gist + Chrome Web Store + Microsoft Edge Add-ons)
 
-Šis failas skirtas **`opencode` CLI** agentui. Prieš pradedant darbą, būtinai perskaityk bendrą taisyklių ir techninės patirties gidą [`AGENTS.md`](./AGENTS.md) (ypač **9 skiltį** apie CDP naršyklės sesiją `--remote-debugging-port=9222`, `~/.opencode-browser-profile`, Partner Center shadow DOM bei Gumroad `product.id`).
+Šis failas skirtas **`opencode` CLI** agentui. Prieš pradedant darbą, būtinai perskaityk [`AGENTS.md`](./AGENTS.md) — ypač **9.1–9.9 skiltis** (CDP sesija `--remote-debugging-port=9222` su `~/.opencode-browser-profile`, Gumroad vidinis base64 `product.id`, CWS `Workflow and planning` kategorijos paspaudimas pelės koordinatėmis, CWS *Spam and placement* taisyklė nenaudoti svetimų prekės ženklų sąrašų ir Edge Partner Center `filechooser` bei `v6_he-checkbox` niuansai).
 
-Visas `lead-extractor/` plėtinio kodas, ikonos, 7 parduotuvių/Gumroad PNG paveikslėliai (24-bit RGB be alpha kur privaloma) ir visi 7 SEO/Privacy/Gumroad tekstų blokai jau yra paruošti repozitorijoje (`lead-extractor/` ir `lead-extractor/README.md`).
+Abu nauji B2B plėtiniai yra **100 % paruošti repozitorijoje** (MV3 kodas, 6 kalbos, Freemium + Gumroad PRO raktų patikra, po 10 patikrintų PNG paveikslėlių `RGBA` / `24-bit RGB no-alpha` ir visi 7 CWS-saugūs aprašų blokai be jokių trečiųjų šalių prekės ženklų):
+1. **`property-exporter/`** (`Property Exporter v1.0.0` — NT ir nuomos skelbimų palyginamųjų duomenų eksportas į CSV/Excel su automatiniu `Price / Sqft` ir `Price / m2` skaičiavimu, Sale/Rent/Sold filtrais bei Multi-Page Comps List).
+2. **`review-exporter/`** (`Review Exporter v1.0.0` — el. parduotuvių prekių atsiliepimų ir įvertinimų eksportas į CSV/Excel su 1-2★ / 3★ / 4-5★ filtrais bei Multi-Page Review List).
 
 ---
 
-## 0. Pasiruošimas
+## 0. Pasiruošimas ir esamų plėtinių greita patikra
 
 1. Terminale atsinaujink repozitoriją:
    ```bash
    git pull
    ```
-2. Patikrink, kad matai `lead-extractor/` failus (`manifest.json`, `popup.html`, `popup.js`, `lead-engine.js`, `icon16.png`, `icon48.png`, `icon128.png`, `README.md` ir `lead-extractor/img/*.png`).
-3. Paleisk dedikuotą naršyklės profilį su CDP (`~/.opencode-browser-profile`, port `9222`), kaip aprašyta `AGENTS.md` 9.1 skiltyje. Jei kuriame nors portale (GitHub, Gumroad, Google, Microsoft Partner Center) sesija pasibaigusi ar prašo 2FA/MFA, sustok ir paprašyk vartotojo prisijungti tame lange.
+2. Patikrink, kad matai abu naujus aplankus `property-exporter/` ir `review-exporter/` su visais 7 produkciniais failais šaknyje bei 7 paveikslėliais `img/` poaplankiuose.
+3. Paleisk dedikuotą Chrome profilį su CDP (`~/.opencode-browser-profile`, port `9222`, žr. `AGENTS.md` 9.1). Jei kuriame nors portale (GitHub, Gumroad, Google CWS, Microsoft Partner Center) sesija pasibaigusi ar prašo 2FA/MFA, pakelk naršyklės langą ir paprašyk vartotojo prisijungti.
+4. *(Greita patikra)* Žvilgtelėk į `Lead Extractor` būseną CWS ir Edge pultuose — jei jau `Published` / `Live`, įrašyk tai galutinėje ataskaitoje.
 
 ---
 
-## 1. Žingsnis — Viešas Privacy Policy GitHub Gist
+## A DALIS — `Property Exporter v1.0.0` publikavimas (`property-exporter/`)
 
-1. Atsidaryk `https://gist.github.com/`.
-2. Sukurk **Public** Gist:
-   - **Filename including extension:** `PRIVACY_POLICY.md`
-   - **Content:** nukopijuok tikslų tekstą iš `lead-extractor/README.md` **6 skilties** (`# Privacy Policy for Lead Extractor ...`).
-   - Spausk **Create public gist**.
-3. Išsisaugok gautą viešą URL (pvz., `https://gist.github.com/4arturas/<gist_id>`) — jo reikės Chrome Web Store, Edge Partner Center ir `lead-extractor/README.md` įrašui.
+Visi tekstai ir failų sąrašas yra [`property-exporter/README.md`](./property-exporter/README.md).
 
----
+### A1. Viešas Privacy Policy GitHub Gist
+1. Atsidaryk `https://gist.github.com/` ir sukurk **Public** Gist:
+   - **Filename:** `PRIVACY_POLICY.md`
+   - **Content:** tikslus tekstas iš `property-exporter/README.md` **6 skilties** (`# Privacy Policy for Property Exporter ...`).
+2. Išsisaugok gautą viešą Gist URL (`https://gist.github.com/4arturas/<property_gist_id>`).
 
-## 2. Žingsnis — Gumroad produkto sukūrimas ir `GUMROAD_PRODUCT_ID` susiejimas kode (PRIEŠ pakuojant `.zip`!)
-
-> **KRITIŠKA:** pirmiausia sukurk Gumroad produktą ir įrašyk jo tikrą `permalink` bei vidinį `product.id` į `lead-extractor/popup.js`, kad jau pirmasis į Chrome ir Edge parduotuves įkeltas `lead-extractor.zip` (`v1.0.0`) iš karto turėtų veikiantį atsiskaitymo URL ir raktų patikrą.
-
+### A2. Gumroad produktas ir `GUMROAD_PRODUCT_ID` įrašymas (PRIEŠ pakuojant `.zip`!)
 1. Eik į `https://gumroad.com/products` -> **New product**:
-   - **Name:** `Lead Extractor PRO - Lifetime License Key`
+   - **Name:** `Property Exporter PRO - Lifetime License Key`
    - **Type:** `Digital product`
    - **Price:** `€9.99` (vienkartinis mokestis)
-   - Spausk **Next: Customize**.
-2. **Product** skirtuke (`lead-extractor/README.md` **7 skiltis**):
-   - **Description:** įklijuok `Gumroad Description` tekstą iš `lead-extractor/README.md` (**NEDĖK** viršelio paveikslėlio į teksto lauką!).
-   - **Cover:** įkelk `lead-extractor/img/gumroad_cover_1280x720.png` (`1280x720`).
-   - **Thumbnail:** įkelk `lead-extractor/img/gumroad_thumbnail_800x800.png` (`800x800`).
+2. **Product** skirtuke (`property-exporter/README.md` **7 skiltis**):
+   - **Description:** įklijuok `Gumroad Description` (**NEDĖK** viršelio paveikslėlio į aprašymo redaktorių!).
+   - **Cover:** per `Add cover` -> `Computer files` (`filechooser`) įkelk `property-exporter/img/gumroad_cover_1280x720.png`.
+   - **Thumbnail:** įkelk `property-exporter/img/gumroad_thumbnail_800x800.png`.
    - **Call to action:** `I want this!`
-   - **Summary:** `Instant Lifetime PRO License Key for Lead Extractor (Chrome & Edge). Unlocks unlimited lead exports and multi-page list merging.`
+   - **Summary:** `Instant Lifetime PRO License Key for Property Exporter (Chrome & Edge). Unlocks unlimited property comps exports and multi-page list merging.`
    - **Additional details (3 eilutės):**
      - `License` -> `Lifetime (One-time payment)`
-     - `Lead Limit` -> `Unlimited Emails, Phones & Socials`
+     - `Listing Limit` -> `Unlimited Real Estate & Rental Comps`
      - `Delivery` -> `Instant License Key`
-   - **Pricing:** išjunk `Allow customers to pay what they want`.
-   - Visus kitus papildomus jungiklius (*Integrations*, *Versions*, *Settings*) palik išjungtus. Spausk **Save and continue**.
+   - **URL / Permalink:** nustatyk `property-exporter-pro` (arba nusikopijuok sugeneruotą).
+   - **Pricing:** išjunk `Allow customers to pay what they want`. Kitus jungiklius palik išjungtus -> **Save and continue**.
 3. **Content** skirtuke:
-   - Viršutinėje įrankių juostoje spausk **`Insert ⌄`** -> **`License key`**.
-   - Tiesiai po `License key` bloku įklijuok 4 eilučių instrukciją iš `lead-extractor/README.md` (`Thank you for upgrading to Lead Extractor PRO! ...`).
-   - Spausk **Publish and continue**.
-4. Ištrauk produkto identifikatorius:
-   - Nusikopijuok viešą trumpąjį `permalink` (pvz., `https://arturian534.gumroad.com/l/<permalink>`).
-   - Patikrink viešą puslapį per `curl -sL https://arturian534.gumroad.com/l/<permalink>` ir iš HTML `data-page` JSON objekto ištrauk **vidinį base64 `product.id`** (`props.product.id`, pvz. `'...=='`).
-5. Atnaujink `lead-extractor/popup.js` viršuje esančias dvi konstantas:
+   - Spausk **`Insert ⌄`** -> **`License key`**.
+   - Po juo įklijuok 4 eilučių instrukciją iš `property-exporter/README.md` (`Thank you for upgrading to Property Exporter PRO! ...`) -> **Publish and continue**.
+4. Per `curl -sL https://arturian534.gumroad.com/l/<permalink>` iš `data-page` JSON ištrauk tikrą **vidinį base64 `product.id`** (`props.product.id`, pvz. `'...=='`) ir įrašyk abi konstantas į `property-exporter/popup.js`:
    ```javascript
    const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/<permalink>?wanted=true';
    const GUMROAD_PRODUCT_ID = '<internal_base64_product_id>';
    ```
-6. Supakuok švarų `lead-extractor.zip` archyvą (be tėvinio aplanko, be `img/` ir be `README.md`):
+5. Supakuok švarų `property-exporter/property-exporter.zip` (tik 7 failai šaknyje, be tėvinio aplanko):
    ```bash
-   cd lead-extractor && rm -f ../lead-extractor.zip lead-extractor.zip && \
-   zip -j lead-extractor.zip manifest.json popup.html popup.js lead-engine.js icon16.png icon48.png icon128.png
+   python3 -c "import zipfile; z=zipfile.ZipFile('property-exporter/property-exporter.zip','w',zipfile.ZIP_DEFLATED); [z.write(f'property-exporter/{f}', f) for f in ['manifest.json','popup.html','popup.js','property-engine.js','icon16.png','icon48.png','icon128.png']]; z.close()" && unzip -l property-exporter/property-exporter.zip
    ```
-   *(Windows aplinkoje galima naudoti PowerShell `Compress-Archive` komandą iš `lead-extractor/README.md` viršaus. Patikrink su `unzip -l lead-extractor.zip`, kad archyvo šaknyje yra tik 7 failai.)*
 
----
-
-## 3. Žingsnis — Publikavimas į Google Chrome Web Store
-
-1. Atsidaryk `https://chrome.google.com/webstore/devconsole/753500a1-fcd7-4db2-ba6f-166558c9eb53`.
-2. Spausk **+ New item** ir įkelk `lead-extractor/lead-extractor.zip`.
-3. **Store listing** skirtuke (pagal `lead-extractor/README.md`):
-   - **Title (jei redaguojamas listing'e) / Summary:** naudok SEO aprašymą.
-   - **Description\*:** įklijuok pilną aprašą iš `lead-extractor/README.md` **3 skilties**.
-   - **Category\*:** `Productivity` -> `Tools` (arba `Workflow & Planning`).
+### A3. Google Chrome Web Store (`Property Exporter`)
+1. DevConsole (`https://chrome.google.com/webstore/devconsole/753500a1-fcd7-4db2-ba6f-166558c9eb53`) -> **+ New item** -> įkelk `property-exporter/property-exporter.zip`.
+2. **Store listing** (`property-exporter/README.md` **3 skiltis**):
+   - **Description\*:** įklijuok pilną CWS-saugų aprašą (be svetimų prekės ženklų).
+   - **Category\*:** `Productivity` -> **`Workflow and planning`** (pasirink tikru pelės paspaudimu `page.mouse.click(x, y)`).
    - **Language\*:** `English`.
-   - **Store icon\*:** įkelk `lead-extractor/img/store_icon_128x128.png` (`128x128`).
-   - **Screenshots\*:** įkelk abu `lead-extractor/img/store_screenshot_1_1280x800.png` ir `lead-extractor/img/store_screenshot_2_1280x800.png` (`1280x800`, 24-bit RGB).
-   - **Small promo tile:** įkelk `lead-extractor/img/small_promo_440x280.png` (`440x280`, 24-bit RGB).
-   - **Marquee promo tile:** įkelk `lead-extractor/img/marquee_promo_1400x560.png` (`1400x560`, 24-bit RGB).
-4. **Privacy practices** skirtuke (pagal `lead-extractor/README.md` **4 skiltį**):
-   - **Single purpose description\*:** įklijuok 1 sakinio aprašymą.
-   - **Permission justification\*:** įklijuok paaiškinimus trims leidimams (`activeTab`, `scripting`, `storage`).
-   - **Remote code:** pasirink `No, I am not using remote code`.
-   - **Data usage:** visus **9 viršutinius** duomenų rinkimo punktus palik **nepažymėtus**; visus **3 apatinius** patvirtinimo punktus **pažymėk**.
-   - **Privacy policy URL\*:** įklijuok 1 žingsnyje sukurtą GitHub Gist URL.
-5. Spausk **Save draft** -> **Submit for review** (su įjungtu *Publish automatically after it has passed review*). Išsisaugok sugeneruotą 32 simbolių Chrome Extension ID.
+   - **Store icon\*:** `property-exporter/img/store_icon_128x128.png`.
+   - **Screenshots\*:** `store_screenshot_1_1280x800.png` ir `store_screenshot_2_1280x800.png`.
+   - **Small promo tile:** `small_promo_440x280.png`.
+   - **Marquee promo tile:** `marquee_promo_1400x560.png`.
+3. **Privacy practices** (`property-exporter/README.md` **4 skiltis**):
+   - Užpildyk `Single purpose` + 3 leidimų paaiškinimus (`activeTab`, `scripting`, `storage`).
+   - **Privacy policy URL\*:** `A1` žingsnio Gist URL.
+   - 12 checkbox: pirmi 9 = `false` (nepažymėti), paskutiniai 3 = `true` (pažymėti).
+   - Jei matomas Remote code klausimas: `No, I am not using remote code`.
+4. **Save draft** -> **Submit for review** (palik varnelę *Publish automatically after it has passed review*). Išsisaugok 32 simbolių CWS ID.
+
+### A4. Microsoft Edge Add-ons (`Property Exporter`)
+1. Partner Center (`https://partner.microsoft.com/en-us/dashboard/microsoftedge/overview`) -> **+ Create new extension**.
+2. **Packages:** per `Browse your files` (`filechooser`) įkelk `property-exporter/property-exporter.zip`, palauk `Your current package has been verified` -> `Continue`.
+3. **Availability:** `Public` (visos rinkos).
+4. **Properties:** Category = `Productivity`, Website/Support tušti, Mature = `false` -> `Save & Continue`.
+5. **Privacy:** 4 `textarea` iš `property-exporter/README.md` 4 skilties, Privacy URL = `A1` Gist URL, Remote code = `No`, 12 `v6_he-checkbox` (`0-8 = false`, `9-11 = true`) -> `Save & Continue`.
+6. **Store listings** (`Edit details`):
+   - **Description:** iš `property-exporter/README.md` 3 skilties.
+   - **Search terms (7 frazės = 20 žodžių iš 5 skilties, vesti per `input#last-search-item` + `Enter`):**
+     `real estate exporter`, `property comps csv`, `rental listing scraper`, `listings to excel`, `property scraper`, `housing price csv`, `realtor comps tool`.
+   - **Assets:** Small promo (`small_promo_440x280.png`) + 2 Screenshots (`store_screenshot_1_1280x800.png`, `store_screenshot_2_1280x800.png`).
+7. **Submit:** pasirink `#testerInfoNo` ir spausk **Publish** -> patikrink statusą `In review`.
 
 ---
 
-## 4. Žingsnis — Publikavimas į Microsoft Edge Add-ons
+## B DALIS — `Review Exporter v1.0.0` publikavimas (`review-exporter/`)
 
-1. Atsidaryk `https://partner.microsoft.com/en-us/dashboard/microsoftedge/overview`.
-2. Spausk **+ Create new extension**.
-3. **Packages:** įkelk tą patį `lead-extractor/lead-extractor.zip`.
-4. **Availability:** `Public` (visos rinkos).
-5. **Properties:**
-   - **Display name (jei klausia) / Extension name:** `Lead Extractor - Export Emails, Phones & Socials to CSV` (arba `Lead Extractor`).
-   - **Category\*:** `Productivity`.
-   - *Mature content:* nepažymėta. Spausk **Save**.
-6. **Privacy:**
-   - **Privacy policy URL:** įklijuok 1 žingsnio GitHub Gist URL.
-   - *Does your extension collect personal data?*: **No**.
-   - Jei rodomi `v6_he-checkbox` elementai (žr. `AGENTS.md` 9.3), pirmi 9 = `false`, paskutiniai 3 = `true`. Spausk **Save & Continue**.
-7. **Store listings** (`Edit details`):
-   - **Description:** įklijuok pilną aprašą iš `lead-extractor/README.md` **3 skilties**.
-   - **Search terms (7 frazės iš `lead-extractor/README.md` 5 skilties):**
-     - `email extractor`
-     - `phone number extractor`
-     - `lead extractor csv`
-     - `contact scraper`
-     - `emails to excel`
-     - `b2b lead generation`
-     - `social link extractor`
-   - **Screenshots:** įkelk `store_screenshot_1_1280x800.png` ir `store_screenshot_2_1280x800.png`.
-   - **Promotional tile (440x280):** įkelk `small_promo_440x280.png`.
-8. **Submit:** pasirink `#testerInfoNo` (testers can test directly on any public webpage; jei nori įrašyti pastabą testeriams: `Test on any public company Contact Us page; optional PRO test key: PRO-2026`) ir spausk **Publish**. Patikrink, kad statusas pasikeitė į `In review`.
+Visi tekstai ir failų sąrašas yra [`review-exporter/README.md`](./review-exporter/README.md).
+
+### B1. Viešas Privacy Policy GitHub Gist
+1. Sukurk naują **Public** Gist `PRIVACY_POLICY.md` su tekstu iš `review-exporter/README.md` **6 skilties** (`# Privacy Policy for Review Exporter ...`).
+2. Išsisaugok gautą URL (`https://gist.github.com/4arturas/<review_gist_id>`).
+
+### B2. Gumroad produktas ir `GUMROAD_PRODUCT_ID` įrašymas (PRIEŠ pakuojant `.zip`!)
+1. `https://gumroad.com/products` -> **New product**:
+   - **Name:** `Review Exporter PRO - Lifetime License Key`
+   - **Type:** `Digital product`
+   - **Price:** `€9.99`
+2. **Product** skirtuke (`review-exporter/README.md` **7 skiltis**):
+   - **Description:** įklijuok `Gumroad Description` (be inline viršelio paveikslėlio).
+   - **Cover:** įkelk `review-exporter/img/gumroad_cover_1280x720.png`.
+   - **Thumbnail:** įkelk `review-exporter/img/gumroad_thumbnail_800x800.png`.
+   - **Call to action:** `I want this!`
+   - **Summary:** `Instant Lifetime PRO License Key for Review Exporter (Chrome & Edge). Unlocks unlimited review exports and multi-page review merging.`
+   - **Additional details (3 eilutės):**
+     - `License` -> `Lifetime (One-time payment)`
+     - `Review Limit` -> `Unlimited Product Reviews & Ratings`
+     - `Delivery` -> `Instant License Key`
+   - **URL / Permalink:** `review-exporter-pro`.
+   - **Pricing:** išjunk `Allow customers to pay what they want` -> **Save and continue**.
+3. **Content** skirtuke:
+   - Spausk **`Insert ⌄`** -> **`License key`**.
+   - Po juo įklijuok 4 eilučių instrukciją iš `review-exporter/README.md` -> **Publish and continue**.
+4. Iš viešo produkto HTML `data-page` JSON ištrauk tikrą **vidinį base64 `product.id`** ir įrašyk į `review-exporter/popup.js`:
+   ```javascript
+   const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/<permalink>?wanted=true';
+   const GUMROAD_PRODUCT_ID = '<internal_base64_product_id>';
+   ```
+5. Supakuok švarų `review-exporter/review-exporter.zip` (tik 7 failai šaknyje):
+   ```bash
+   python3 -c "import zipfile; z=zipfile.ZipFile('review-exporter/review-exporter.zip','w',zipfile.ZIP_DEFLATED); [z.write(f'review-exporter/{f}', f) for f in ['manifest.json','popup.html','popup.js','review-engine.js','icon16.png','icon48.png','icon128.png']]; z.close()" && unzip -l review-exporter/review-exporter.zip
+   ```
+
+### B3. Google Chrome Web Store (`Review Exporter`)
+1. DevConsole -> **+ New item** -> įkelk `review-exporter/review-exporter.zip`.
+2. **Store listing** (`review-exporter/README.md` **3 skiltis**):
+   - **Description\*:** įklijuok pilną CWS-saugų aprašą (be svetimų prekės ženklų).
+   - **Category\*:** `Productivity` -> **`Workflow and planning`**.
+   - **Language\*:** `English`.
+   - **Assets:** `store_icon_128x128.png`, `store_screenshot_1_1280x800.png`, `store_screenshot_2_1280x800.png`, `small_promo_440x280.png`, `marquee_promo_1400x560.png`.
+3. **Privacy practices** (`review-exporter/README.md` **4 skiltis**):
+   - `Single purpose` + 3 leidimų paaiškinimai (`activeTab`, `scripting`, `storage`), Privacy URL = `B1` Gist URL, pirmi 9 checkbox = `false`, paskutiniai 3 = `true`.
+4. **Save draft** -> **Submit for review** (auto-publish įjungtas). Išsisaugok 32 simbolių CWS ID.
+
+### B4. Microsoft Edge Add-ons (`Review Exporter`)
+1. Partner Center -> **+ Create new extension** -> įkelk `review-exporter/review-exporter.zip` per `filechooser`.
+2. **Availability:** `Public`; **Properties:** Category = `Productivity` -> `Save & Continue`.
+3. **Privacy:** 4 `textarea` iš `review-exporter/README.md` 4 skilties, Privacy URL = `B1` Gist URL, Remote code = `No`, 12 `v6_he-checkbox` (`0-8 = false`, `9-11 = true`) -> `Save & Continue`.
+4. **Store listings** (`Edit details`):
+   - **Description:** iš `review-exporter/README.md` 3 skilties.
+   - **Search terms (7 frazės = 19 žodžių iš 5 skilties):**
+     `product review exporter`, `reviews to csv`, `customer feedback csv`, `review scraper`, `star rating export`, `reviews to excel`, `seller research`.
+   - **Assets:** `small_promo_440x280.png`, `store_screenshot_1_1280x800.png`, `store_screenshot_2_1280x800.png`.
+5. **Submit:** `#testerInfoNo` -> **Publish** -> patikrink statusą `In review`.
 
 ---
 
-## 5. Žingsnis — (Jei dar neatlikta) greita `Easy Scraper` Gumroad Cover patikra
+## C DALIS — Repozitorijos atnaujinimas ir `git push`
 
-- Patikrink `https://arturian534.gumroad.com/l/unptmq`: jei viršelyje vis dar senasis paveikslėlis su `???` arba aprašymo viršuje dubliuojasi `<figure><img`, atnaujink jį iš `easy-scraper/img/gumroad_cover_1280x720.png` (nekeisdamas CWS/Edge `Pending review` būsenos).
-
----
-
-## 6. Žingsnis — Repozitorijos atnaujinimas ir `git push`
-
-1. Įrašyk gautus naujus ID (Chrome ID, Edge ID, Gumroad permalink + `GUMROAD_PRODUCT_ID`, Gist URL) į `lead-extractor/README.md` ir `AGENTS.md` plėtinių matricą.
-2. Įsitikink, kad `.zip` failai nėra įtraukti į Git (`git status --short`), sukomitink `lead-extractor/popup.js`, `lead-extractor/README.md`, `AGENTS.md` ir supušink į `origin/main` (arba aktyvią šaką).
+1. Įrašyk visus gautus ID (CWS ID, Edge Product/Store ID, Gumroad permalink + `GUMROAD_PRODUCT_ID`, Gist URL) į `property-exporter/README.md`, `review-exporter/README.md` (kaip `0. Publikavimo būsena ir ID` lenteles) bei į `AGENTS.md` plėtinių matricą.
+2. Patikrink `git status --short` (kad `.zip` archyvai nebūtų susekti Git), sukomitink pakeitimus (`property-exporter/popup.js`, `property-exporter/README.md`, `review-exporter/popup.js`, `review-exporter/README.md`, `AGENTS.md`) ir supušink į `origin/master`.
 
 ---
 
-## 7. Atsakymo šablonas po atlikimo
+## Atsakymo šablonas po atlikimo
 
 ```text
-OPENCODE ATASKAITA (Lead Extractor v1.0.0 publikavimas):
+OPENCODE ATASKAITA (Property Exporter v1.0.0 + Review Exporter v1.0.0):
+
+[Property Exporter v1.0.0]
 1. Privacy Policy Gist: [URL]
-2. Gumroad (EUR 9.99 + License key): [URL] | product_id: [ID] | popup.js atnaujintas: [TAIP/NE]
-3. Chrome Web Store: [Extension ID] — Status: [Pending review / Klaida]
-4. Microsoft Edge Add-ons: [Product ID] — Status: [In review / Klaida]
-5. GitHub push (popup.js + README.md + AGENTS.md): [commit SHA]
+2. Gumroad (EUR 9.99): [URL] | product_id: [ID] | popup.js atnaujintas: [TAIP/NE]
+3. Chrome Web Store: [Extension ID] - Status: [Pending review / Klaida]
+4. Microsoft Edge Add-ons: [Product ID / Store ID] - Status: [In review / Klaida]
+
+[Review Exporter v1.0.0]
+1. Privacy Policy Gist: [URL]
+2. Gumroad (EUR 9.99): [URL] | product_id: [ID] | popup.js atnaujintas: [TAIP/NE]
+3. Chrome Web Store: [Extension ID] - Status: [Pending review / Klaida]
+4. Microsoft Edge Add-ons: [Product ID / Store ID] - Status: [In review / Klaida]
+
+[GitHub]
+- Commit & push į master: [commit SHA]
 ```

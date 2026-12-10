@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Property Exporter",
+  "version": "1.0.0",
+  "description": "Export real estate listings, rental comps, prices, beds, baths, and area to CSV or Excel with one click.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  }
+}
