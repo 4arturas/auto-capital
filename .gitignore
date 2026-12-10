@@ -47,3 +47,8 @@ debug_page.html
 .env
 .env.local
 .env.*.local
+
+# Local code review prompts and discussion
+/discussion/
+/IMPLEMENTER.md
+/REVIEWER.md

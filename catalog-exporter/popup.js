@@ -17,6 +17,10 @@ const CSV_HEADER = [
   'Product URL'
 ];
 
+const NUMERIC_COLS = new Set([2, 3, 4]);
+const SAFE_NUMERIC_RE = /^-?\d+(?:\.\d+)?%?$/;
+const FORMULA_TRIGGER_RE = /^[\s\u0000-\u001f]*[=+\-@]/;
+
 const I18N = {
   en: {
     all: 'ALL',
@@ -30,6 +34,14 @@ const I18N = {
     proActive: '✓ PRO Unlocked (Unlimited + Multi-Page)',
     invalidKey: 'Invalid license key',
     buyBtn: '🔓 Unlock Unlimited — €9.99',
+    partialScan: 'Partial scan: safety cap reached (2,000 rows)',
+    storageError: 'Storage error: could not update saved items',
+    copyError: 'Clipboard error: could not copy items',
+    ariaPro: 'PRO license settings',
+    ariaHelp: 'Toggle help legend',
+    ariaClear: 'Clear saved catalog items',
+    ariaVerify: 'Verify PRO license key',
+    ariaKeyInput: 'PRO license key',
   },
   lt: {
     all: 'VISI',
@@ -43,6 +55,14 @@ const I18N = {
     proActive: '✓ PRO aktyvuotas (Neribota + Katalogas)',
     invalidKey: 'Neteisingas licencijos raktas',
     buyBtn: '🔓 Atrakinti neribotai — €9.99',
+    partialScan: 'Dalinis nuskaitymas: pasiekta 2000 eilučių saugos riba',
+    storageError: 'Saugyklos klaida: nepavyko atnaujinti sąrašo',
+    copyError: 'Iškarpinės klaida: nepavyko nukopijuoti',
+    ariaPro: 'PRO licencijos nustatymai',
+    ariaHelp: 'Perjungti pagalbos atmintinę',
+    ariaClear: 'Išvalyti išsaugotas prekes',
+    ariaVerify: 'Patikrinti PRO licencijos raktą',
+    ariaKeyInput: 'PRO licencijos raktas',
   },
   de: {
     all: 'ALLE',
@@ -56,6 +76,14 @@ const I18N = {
     proActive: '✓ PRO Aktiviert (Unbegrenzt)',
     invalidKey: 'Ungültiger Lizenzschlüssel',
     buyBtn: '🔓 Unbegrenzt freischalten — €9.99',
+    partialScan: 'Teilscan: Sicherheitslimit erreicht (2.000 Zeilen)',
+    storageError: 'Speicherfehler: Liste nicht aktualisiert',
+    copyError: 'Zwischenablage-Fehler beim Kopieren',
+    ariaPro: 'PRO-Lizenzeinstellungen',
+    ariaHelp: 'Hilfe ein- oder ausblenden',
+    ariaClear: 'Gespeicherte Produkte löschen',
+    ariaVerify: 'PRO-Lizenzschlüssel prüfen',
+    ariaKeyInput: 'PRO-Lizenzschlüssel',
   },
   es: {
     all: 'TODO',
@@ -69,6 +97,14 @@ const I18N = {
     proActive: '✓ PRO Activado (Ilimitado)',
     invalidKey: 'Clave no válida',
     buyBtn: '🔓 Desbloquear ilimitado — €9.99',
+    partialScan: 'Escaneo parcial: límite de seguridad (2000 filas)',
+    storageError: 'Error de almacenamiento al actualizar la lista',
+    copyError: 'Error al copiar al portapapeles',
+    ariaPro: 'Ajustes de licencia PRO',
+    ariaHelp: 'Mostrar u ocultar ayuda',
+    ariaClear: 'Borrar productos guardados',
+    ariaVerify: 'Verificar clave de licencia PRO',
+    ariaKeyInput: 'Clave de licencia PRO',
   },
   fr: {
     all: 'TOUS',
@@ -82,6 +118,14 @@ const I18N = {
     proActive: '✓ PRO Activé (Illimité)',
     invalidKey: 'Clé invalide',
     buyBtn: '🔓 Débloquer illimité — €9.99',
+    partialScan: 'Analyse partielle : limite atteinte (2 000 lignes)',
+    storageError: 'Erreur de stockage : liste non mise à jour',
+    copyError: 'Erreur de copie dans le presse-papiers',
+    ariaPro: 'Paramètres de licence PRO',
+    ariaHelp: 'Afficher ou masquer l’aide',
+    ariaClear: 'Effacer les produits enregistrés',
+    ariaVerify: 'Vérifier la clé de licence PRO',
+    ariaKeyInput: 'Clé de licence PRO',
   },
   pl: {
     all: 'WSZ.',
@@ -95,6 +139,14 @@ const I18N = {
     proActive: '✓ PRO Aktywne (Bez limitu)',
     invalidKey: 'Nieprawidłowy klucz',
     buyBtn: '🔓 Odblokuj bez limitu — €9.99',
+    partialScan: 'Skan częściowy: limit bezpieczeństwa (2000 wierszy)',
+    storageError: 'Błąd pamięci: nie zaktualizowano listy',
+    copyError: 'Błąd kopiowania do schowka',
+    ariaPro: 'Ustawienia licencji PRO',
+    ariaHelp: 'Przełącz pomoc',
+    ariaClear: 'Wyczyść zapisane produkty',
+    ariaVerify: 'Zweryfikuj klucz licencyjny PRO',
+    ariaKeyInput: 'Klucz licencyjny PRO',
   },
 };
 
@@ -126,6 +178,7 @@ const proInput = document.getElementById('pro-input');
 const btnVerify = document.getElementById('btn-verify');
 const btnBuy = document.getElementById('btn-buy');
 const proStatus = document.getElementById('pro-status');
+const statusMsgEl = document.getElementById('status-msg');
 const helpPanel = document.getElementById('help-panel');
 const copyIcon = document.getElementById('copy-icon');
 
@@ -137,30 +190,89 @@ document.getElementById('help-append').textContent = t.appendDesc;
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
+btnPro.setAttribute('aria-label', t.ariaPro);
+btnHelp.setAttribute('aria-label', t.ariaHelp);
+btnClear.setAttribute('aria-label', t.ariaClear);
+btnVerify.setAttribute('aria-label', t.ariaVerify);
+proInput.setAttribute('aria-label', t.ariaKeyInput);
+
 let isPro = localStorage.getItem('catalog_exporter_pro') === '1';
 let helpOpen = localStorage.getItem('catalog_exporter_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
 let pageItems = [];
 let savedItems = [];
+let pageTruncated = false;
+let transientError = '';
+let copyTimer = null;
+
+function normalizeRowUrlKey(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return '';
+  const noHash = raw.split('#')[0];
+  try {
+    const u = new URL(noHash);
+    let pathname = u.pathname.replace(/\/+$/, '') || '/';
+    pathname = pathname.replace(/^(?:\/[a-z]{2}(?:-[a-z]{2})?)?\/collections\/[^/]+(\/products\/[^/]+)$/i, '$1');
+    const keepParams = new URLSearchParams();
+    for (const [k, v] of u.searchParams.entries()) {
+      if (/^(?:variant|sku|color|size|option\d*)$/i.test(k) && v) {
+        keepParams.set(k.toLowerCase(), v);
+      }
+    }
+    const qs = keepParams.toString();
+    return `${u.origin.toLowerCase()}${pathname.toLowerCase()}${qs ? '?' + qs.toLowerCase() : ''}`;
+  } catch (_) {
+    return noHash.toLowerCase();
+  }
+}
+
+function getRowDedupeKey(row) {
+  const urlKey = normalizeRowUrlKey(row[10]);
+  const titleKey = String(row[1] || '').trim().toLowerCase();
+  const skuKey = String(row[8] || '').trim().toLowerCase();
+  return `${urlKey}::${titleKey}::${skuKey}`;
+}
 
 function matchesFilter(row, filter) {
   if (filter === 'all') return true;
   const discount = String(row[5] || '').trim();
-  const avail = String(row[7] || '').toLowerCase();
+  const avail = String(row[7] || '').trim().toLowerCase();
   if (filter === 'Sale') return Boolean(discount && discount !== '0%');
-  if (filter === 'Out') return avail.includes('out') || avail.includes('sold');
-  if (filter === 'Stock') return !avail.includes('out') && !avail.includes('sold');
+  if (filter === 'Out') return avail === 'out of stock' || avail.includes('out') || avail.includes('sold');
+  if (filter === 'Stock') return avail === 'in stock';
   return true;
 }
 
 function mergeUniqueItems(listA, listB) {
   const map = new Map();
-  for (const row of [...listA, ...listB]) {
-    const key = `${String(row[10] || '').toLowerCase()}::${String(row[1] || '').toLowerCase()}::${String(row[8] || '').toLowerCase()}`;
-    if (!map.has(key)) map.set(key, row);
+  for (const row of listA) {
+    map.set(getRowDedupeKey(row), row);
+  }
+  for (const row of listB) {
+    map.set(getRowDedupeKey(row), row);
   }
   return Array.from(map.values());
+}
+
+function renderStatusBanner() {
+  if (!statusMsgEl) return;
+  if (transientError) {
+    statusMsgEl.textContent = transientError;
+    statusMsgEl.classList.add('visible', 'error');
+  } else if (pageTruncated) {
+    statusMsgEl.textContent = t.partialScan;
+    statusMsgEl.classList.remove('error');
+    statusMsgEl.classList.add('visible');
+  } else {
+    statusMsgEl.textContent = '';
+    statusMsgEl.classList.remove('visible', 'error');
+  }
+}
+
+function setTransientError(msg) {
+  transientError = msg || '';
+  renderStatusBanner();
 }
 
 function getSourcePool() {
@@ -180,6 +292,7 @@ function updateUIState() {
   btnBuy.style.display = isPro ? 'none' : 'flex';
   proStatus.textContent = isPro ? t.proActive : t.freeLimit;
   proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
+  renderStatusBanner();
 
   const pool = getSourcePool();
   cntSaleEl.textContent = String(pool.filter(r => matchesFilter(r, 'Sale')).length);
@@ -279,47 +392,63 @@ btnAppend.addEventListener('click', async () => {
     return;
   }
   if (!pageItems.length) return;
-  savedItems = mergeUniqueItems(savedItems, pageItems);
+  const nextSaved = mergeUniqueItems(savedItems, pageItems);
   try {
-    await chrome.storage.local.set({ catalog_exporter_saved: savedItems });
-  } catch (_) {}
-  updateUIState();
+    await chrome.storage.local.set({ catalog_exporter_saved: nextSaved });
+    savedItems = nextSaved;
+    setTransientError('');
+    updateUIState();
+  } catch (_) {
+    setTransientError(t.storageError);
+    updateUIState();
+  }
 });
 
 btnClear.addEventListener('click', async () => {
-  savedItems = [];
   try {
     await chrome.storage.local.remove('catalog_exporter_saved');
-  } catch (_) {}
-  updateUIState();
+    savedItems = [];
+    setTransientError('');
+    updateUIState();
+  } catch (_) {
+    setTransientError(t.storageError);
+    updateUIState();
+  }
 });
 
 async function verifyLicenseKey(key, isRevalidation = false) {
-  const cleanKey = key.trim().toUpperCase();
+  const cleanKey = String(key || '').trim().toUpperCase();
   if (!cleanKey) return false;
   if (MASTER_DEV_KEYS.includes(cleanKey)) {
     return true;
   }
 
-  if (GUMROAD_PRODUCT_ID) {
-    try {
-      const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          product_id: GUMROAD_PRODUCT_ID,
-          license_key: cleanKey,
-          increment_uses_count: isRevalidation ? 'false' : 'true',
-        }),
-      });
-      const json = await resp.json();
-      return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
-    } catch (_) {
-      // Fallback to format check only when offline or blocked by firewall
-    }
+  if (!GUMROAD_PRODUCT_ID) {
+    return false;
   }
 
-  return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
+  let resp;
+  try {
+    resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        product_id: GUMROAD_PRODUCT_ID,
+        license_key: cleanKey,
+        increment_uses_count: isRevalidation ? 'false' : 'true',
+      }),
+    });
+  } catch (_) {
+    // Fallback to format check only when fetch itself rejects (offline / network blocked)
+    return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
+  }
+
+  try {
+    const json = await resp.json();
+    return Boolean(json && json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
+  } catch (_) {
+    return false;
+  }
 }
 
 async function handleVerify() {
@@ -348,13 +477,25 @@ proInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') handleVerify();
 });
 
+function sanitizeExportCell(cell, colIdx, isHeader) {
+  const str = String(cell ?? '');
+  if (isHeader || ! str) return str;
+  if (NUMERIC_COLS.has(colIdx) && SAFE_NUMERIC_RE.test(str.trim())) {
+    return str.trim();
+  }
+  if (FORMULA_TRIGGER_RE.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
 function toCsv(rows) {
   return rows
-    .map(row =>
+    .map((row, rowIdx) =>
       row
-        .map(cell => {
-          const str = String(cell ?? '').replace(/"/g, '""');
-          return /[",\n\r]/.test(str) ? `"${str}"` : str;
+        .map((cell, colIdx) => {
+          const safe = sanitizeExportCell(cell, colIdx, rowIdx === 0).replace(/"/g, '""');
+          return /[",\n\r]/.test(safe) ? `"${safe}"` : safe;
         })
         .join(',')
     )
@@ -363,7 +504,14 @@ function toCsv(rows) {
 
 function toTsv(rows) {
   return rows
-    .map(row => row.map(cell => String(cell ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t'))
+    .map((row, rowIdx) =>
+      row
+        .map((cell, colIdx) => {
+          const clean = String(cell ?? '').replace(/[\t\r\n]+/g, ' ');
+          return sanitizeExportCell(clean, colIdx, rowIdx === 0);
+        })
+        .join('\t')
+    )
     .join('\n');
 }
 
@@ -391,9 +539,11 @@ async function loadSavedStateAndScan() {
     });
     const data = results?.[0]?.result;
     pageItems = Array.isArray(data?.items) ? data.items : [];
+    pageTruncated = Boolean(data?.truncated);
     updateUIState();
   } catch (_) {
     pageItems = [];
+    pageTruncated = false;
     updateUIState();
   }
 }
@@ -417,13 +567,23 @@ btnCsv.addEventListener('click', () => {
 btnCopy.addEventListener('click', async () => {
   const rowsToExport = getExportRows();
   if (rowsToExport.length <= 1) return;
-  await navigator.clipboard.writeText(toTsv(rowsToExport));
-  copyIcon.innerHTML = CHECK_SVG;
-  copyIcon.style.stroke = '#10b981';
-  setTimeout(() => {
-    copyIcon.innerHTML = COPY_SVG;
-    copyIcon.style.stroke = 'currentColor';
-  }, 1200);
+  try {
+    await navigator.clipboard.writeText(toTsv(rowsToExport));
+    setTransientError('');
+    if (copyTimer) {
+      clearTimeout(copyTimer);
+      copyTimer = null;
+    }
+    copyIcon.innerHTML = CHECK_SVG;
+    copyIcon.style.stroke = '#10b981';
+    copyTimer = setTimeout(() => {
+      copyIcon.innerHTML = COPY_SVG;
+      copyIcon.style.stroke = 'currentColor';
+      copyTimer = null;
+    }, 1200);
+  } catch (_) {
+    setTransientError(t.copyError);
+  }
 });
 
 loadSavedStateAndScan();

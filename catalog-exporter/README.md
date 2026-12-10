@@ -36,12 +36,12 @@ Catalog & Price Exporter is a fast, lightweight, and privacy-first browser exten
 Built for e-commerce store owners, catalog managers, wholesale buyers, pricing analysts, and merchandising teams, Catalog & Price Exporter turns any online collection or product page into a structured pricing and inventory spreadsheet in seconds.
 
 KEY FEATURES:
-- Complete Product & Pricing Capture: Automatically extracts Product Title, Brand/Vendor, Selling Price, Regular Price, calculated Discount %, Currency, Availability (In Stock / Out of Stock), SKU / Variants, Image URL, and Product URL.
+- Complete Product & Pricing Capture: Automatically extracts Product Title, Brand/Vendor, Selling Price, Regular Price, calculated Discount %, Currency, Availability (In Stock / Out of Stock / Pre-Order), SKU / Variants, Image URL, and Product URL.
 - Instant Merchandising Filters: Filter detected catalog items by All, On Sale (% discounted), In Stock, or Out of Stock with automatic duplicate removal.
 - 1-Click CSV & Copy to Excel: Download UTF-8 BOM CSV files that open cleanly in Microsoft Excel with international characters intact, or copy in TSV format and paste (Ctrl+V) straight into Excel or Google Sheets.
 - Minimalist Icon-First Dark UI: Clean, distraction-free interface with built-in localization in English, Lithuanian, German, Spanish, French, and Polish.
 - 100% Local & Private: Runs locally inside your browser only when you click the extension icon. Zero external scraping servers, zero tracking, zero analytics, and no account required.
-- Generous Free Tier & Optional Lifetime PRO: Scan full collection pages and export up to 15 products per click for free forever, or unlock unlimited catalog exports and the Multi-Page Catalog accumulator anytime with a one-time Lifetime PRO license key.
+- Generous Free Tier & Optional Lifetime PRO: Scan collection or product pages and export up to 15 products per click for free forever, or unlock full-page catalog exports (with a built-in 2,000-row per-page browser memory safety cap) and the Multi-Page Catalog accumulator anytime with a one-time Lifetime PRO license key.
 
 HOW TO USE:
 1. Open any online store category, collection, search result, or product page.
@@ -127,7 +127,7 @@ No user, catalog, or browsing data is ever sold, tracked, or transferred to thir
   ```
 - **Additional details (3 rows):**
   1. `License` -> `Lifetime (One-time payment)`
-  2. `Catalog Limit` -> `Unlimited Products, Prices & SKUs`
+  2. `Catalog Limit` -> `No 15-Item Export Cap + Multi-Page Catalog`
   3. `Delivery` -> `Instant License Key`
 - **Gumroad Description:**
   ```text
@@ -135,7 +135,7 @@ No user, catalog, or browsing data is ever sold, tracked, or transferred to thir
 
   WHAT YOU GET:
   - Instant PRO License Key delivered right after checkout.
-  - Unlimited products & variants per export (removes the 15-product free limit).
+  - Removes the 15-product free limit for full-page product & variant exports (up to 2,000 rows per single page scan for browser stability, with unlimited multi-page accumulation within local browser storage).
   - Multi-Page Catalog List: accumulate and auto-deduplicate products, SKUs, and prices across paginated store categories into a single CSV.
   - Automatic Discount % calculation plus 1-Click filters for On Sale, In Stock, and Out of Stock items.
   - Lifetime updates included - pay once, use forever (no monthly subscriptions).
