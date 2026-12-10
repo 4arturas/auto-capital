@@ -7,6 +7,18 @@
     return String(str).replace(/\s+/g, ' ').trim();
   }
 
+  // Card headings are often visually truncated ("A Light in the ...") while the
+  // anchor keeps the full product name in its title attribute. Prefer the full
+  // attribute whenever the visible text is truncated or clearly shorter.
+  function pickFullTitle(visibleText, titleAttr) {
+    const visible = cleanText(visibleText);
+    const attr = cleanText(titleAttr);
+    if (!attr) return visible;
+    if (!visible) return attr;
+    if (/(?:\.\.\.|…)\s*$/.test(visible) && attr.length >= visible.length) return attr;
+    return visible;
+  }
+
   function toAbsUrl(raw) {
     const s = cleanText(raw);
     if (!s) return '';
@@ -255,7 +267,7 @@
   }
 
   const items = [];
-  const seenKeys = new Set();
+  const itemIndexByKey = new Map();
   const structuredBaseUrls = new Set();
   let truncated = false;
 
@@ -293,10 +305,10 @@
       regularStr = formatAmount(regObj.amount);
       const pct = Math.round(((regObj.amount - priceObj.amount) / regObj.amount) * 100);
       if (pct >= 1 && pct <= 98) {
-        discountStr = `-${pct}%`;
+        discountStr = `${pct}%`;
       }
     } else if (entry.discountPct && Number(entry.discountPct) >= 1 && Number(entry.discountPct) <= 98) {
-      discountStr = `-${Math.round(Number(entry.discountPct))}%`;
+      discountStr = `${Math.round(Number(entry.discountPct))}%`;
     }
 
     const availability = normalizeAvailability(entry.availability);
@@ -321,15 +333,49 @@
       }
     }
 
-    const dedupeKey = `${variantCanonical}::${title.toLowerCase()}::${sku.toLowerCase()}`;
-    if (seenKeys.has(dedupeKey)) return false;
+    // URL + title identify the same product even when one source (JSON-LD) lacks SKU
+    // data that another source (embedded storefront JSON) provides. SKU is compared
+    // separately, so genuinely distinct variants sharing a URL + title are preserved.
+    const dedupeKey = `${variantCanonical}::${title.toLowerCase()}`;
+    const skuLower = sku.toLowerCase();
+    const candidates = itemIndexByKey.get(dedupeKey) || [];
+    let mergeIdx = -1;
+    for (const i of candidates) {
+      const rowSku = String((items[i] && items[i][8]) || '').toLowerCase();
+      if (!rowSku || !skuLower || rowSku === skuLower) {
+        mergeIdx = i;
+        break;
+      }
+    }
+    if (mergeIdx > -1) {
+      // Same product reached from both JSON-LD and embedded storefront JSON.
+      // Keep the first row but fill in fields the first source lacked
+      // (e.g. JSON-LD often has only the current price, while Shopify product
+      // JSON also carries compare_at_price).
+      const row = items[mergeIdx];
+      if (row) {
+        if (!row[4] && regObj && regObj.amount > priceObj.amount * 1.01) {
+          const pct = Math.round(((regObj.amount - priceObj.amount) / regObj.amount) * 100);
+          row[4] = formatAmount(regObj.amount);
+          if (pct >= 1 && pct <= 98) row[5] = `${pct}%`;
+          if (row[0] !== 'Out') row[0] = 'Sale';
+        } else if (!row[5] && entry.discountPct && Number(entry.discountPct) >= 1 && Number(entry.discountPct) <= 98) {
+          row[5] = `${Math.round(Number(entry.discountPct))}%`;
+        }
+        if (!row[6] && currency) row[6] = currency;
+        if (!row[7] && availability) row[7] = availability;
+        if (!row[8] && sku) row[8] = sku;
+        if (!row[9] && imageUrl) row[9] = imageUrl;
+      }
+      return false;
+    }
 
     if (items.length >= MAX_PAGE_ITEMS) {
       truncated = true;
       return false;
     }
 
-    seenKeys.add(dedupeKey);
+    itemIndexByKey.set(dedupeKey, candidates.concat(items.length));
     if (entry.source === 'structured') {
       if (baseCanonical) structuredBaseUrls.add(baseCanonical);
     }
@@ -1106,7 +1152,10 @@
       const linkEl =
         card.querySelector('a[href*="/product" i], a[href*="/item" i], a[href*="/dp/" i], a[href*="/p/" i], h2 a, h3 a') ||
         card.querySelector('a[href]');
-      const title = cleanText(titleEl?.textContent || titleEl?.getAttribute?.('title') || linkEl?.getAttribute?.('title') || '');
+      const title = pickFullTitle(
+        titleEl?.textContent || '',
+        titleEl?.getAttribute?.('title') || linkEl?.getAttribute?.('title') || ''
+      );
       if (!title || title.length < 2) continue;
 
       const { saleMoney, compareMoney } = extractDomPrices(card, null);
