@@ -2,7 +2,11 @@
 
 Šis dokumentas yra pagrindinis instrukcijų šaltinis DI agentams (įskaitant `opencode` CLI) ir kūrėjui, dirbantiems su **`auto-capital`** monorepo projektu.
 
-> **Einamoji užduotis `opencode` agentui:** žr. [`OPENCODE_TASK.md`](./OPENCODE_TASK.md). Projektas skirtas **pajamų generavimui be tiesioginio bendravimo su klientais** (*Zero-Contact Monetization* / *Fast Follower* mikro-įrankių strategija): kuriame greitus, privatumą gerbiančius, 100 % lokaliai veikiančius naršyklės plėtinius (*Chrome & Microsoft Edge Extensions*) ir monetizuojame juos **Freemium + vienkartinio Lifetime PRO licencijos rakto** modeliu per **Gumroad**.
+> **Einamosios užduotys `opencode` agentui:**
+> - Automatinis Playwright MV3 PRO E2E testavimas (`catalog-exporter`): žr. [`OPENCODE_TEST.md`](./OPENCODE_TEST.md).
+> - Publikavimas į Gumroad / CWS / Edge (`catalog-exporter`): žr. [`OPENCODE_TASK.md`](./OPENCODE_TASK.md).
+>
+> Projektas skirtas **pajamų generavimui be tiesioginio bendravimo su klientais** (*Zero-Contact Monetization* / *Fast Follower* mikro-įrankių strategija): kuriame greitus, privatumą gerbiančius, 100 % lokaliai veikiančius naršyklės plėtinius (*Chrome & Microsoft Edge Extensions*) ir monetizuojame juos **Freemium + vienkartinio Lifetime PRO licencijos rakto** modeliu per **Gumroad**.
 
 ---
 
@@ -420,3 +424,12 @@ Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
 - **Nauji ID (Lead Extractor):** CWS `pejfcfdcamfmmgmcmiogklcehbfdfdmc`; Edge Product `c557144c-7b24-4cd8-aa81-02bb0811c3cc`, Store ID `0RDCKF0HBH09`, CRX ID `ahdcbggnondfjpogamnnhmhbmimhcflf`; Gumroad `lead-extractor-pro`, `product.id = v6GdedvLfG2IGyvfyx43NQ==`; Gist `0c42f3c0fb4ba728bbb128e9df60e8d9`.
 - **CWS atmetimas dėl „excessive keywords“ (2026-12, Lead Extractor):** pirmoji versija atmesta (`Violation type: Spam and placement in the Store`, `Yellow Argon`) todėl, kad apraše buvo išvardinti socialiniai tinklai „LinkedIn, X/Twitter, Instagram, Facebook, GitHub, YouTube, TikTok, and Telegram“. Taisyklė: **niekada nevardyk prekės ženklų sąrašo apraše** — rašyk bendrai („professional and social media profile URLs from major networks“). Ištaisius aprašą, pakanka `Save draft` → `Submit for review` tame pačiame item’e (naujo ID nereikia); statusas grįžta į `Pending review`.
 - **Edge listing keitimas, kol paketas `In review`:** `Store listings` → redagavimas išsaugomas kaip juodraštis, bet `Publish` grąžina „Your extension is in-review. Update cannot be published right now“. Tokiu atveju listing pakeitimą reikia publikuoti po to, kai pasibaigia paketo peržiūra.
+
+---
+
+## 10. Automatinis MV3 PRO E2E testavimas su Playwright (`OPENCODE_TEST.md`)
+
+Prieš publikuojant plėtinį (arba išleidžiant atnaujinimą), plėtinį galima automatiškai ištestuoti naršyklėje kaip tikram PRO vartotojui ant gyvų svetainių:
+- Pilnas gidas ir užduotis `opencode` agentui: [`OPENCODE_TEST.md`](./OPENCODE_TEST.md).
+- **Pagrindinis principas („Staged Temp Extension“):** produkcinis `manifest.json` (`["activeTab", "scripting", "storage"]`) lieka 100 % nepaliestas, o Playwright testų paleidiklis (`tests/e2e/*.e2e.mjs`) nusikopijuoja plėtinį į `os.tmpdir()`, laikinoje kopijoje prideda `__test_sw.js` (`extId` nustatymui), `<all_urls>` + `tabs` ir `chrome.tabs.query` maršrutizatorių į atidarytą `https://` tabą, bei paleidžia `chromium.launchPersistentContext(..., { channel: 'chromium', headless: true })`.
+- Testas automatiškai patikrina FREE 15 įrašų limitą, PRO atrakinimą su `PRO-2026`, Multi-Page sujungimą ir deduplikaciją per `chrome.storage.local`, filtrus, tikrą CSV failo atsiuntimą (`download` event su UTF-8 BOM), TSV iškarpinę ir realių svetainių duomenų švarą.

@@ -1,6 +1,6 @@
 # Užduotis `opencode` konsoliniam agentui — TIK `catalog-exporter` publikavimas
 
-Šis failas skirtas **`opencode` CLI** agentui. Prieš pradedant darbą, būtinai perskaityk [`AGENTS.md`](./AGENTS.md) — ypač **9.1–9.9 skiltis** (CDP sesija `--remote-debugging-port=9222` su `~/.opencode-browser-profile`, tikras vidinis base64 Gumroad `product.id`, CWS `Workflow and planning` kategorijos paspaudimas pelės koordinatėmis, CWS *Spam and placement* taisyklė ir Microsoft Edge Partner Center `filechooser` bei `v6_he-checkbox` niuansai).
+Šis failas skirtas **`opencode` CLI** agentui plėtinio publikavimui. *(Jei vartotojas prašo atlikti automatinį Playwright MV3 PRO testavimą, vadovaukis [`OPENCODE_TEST.md`](./OPENCODE_TEST.md)!)* Prieš pradedant publikavimą, būtinai perskaityk [`AGENTS.md`](./AGENTS.md) — ypač **9.1–9.9 skiltis** (CDP sesija `--remote-debugging-port=9222` su `~/.opencode-browser-profile`, tikras vidinis base64 Gumroad `product.id`, CWS `Workflow and planning` kategorijos paspaudimas pelės koordinatėmis, CWS *Spam and placement* taisyklė ir Microsoft Edge Partner Center `filechooser` bei `v6_he-checkbox` niuansai).
 
 > **GRIEŽTA APIMTIES TAISYKLĖ — PUBLIKUOK TIK `catalog-exporter`!**
 > Šiuo metu patvirtintas ir po code review pilnai paruoštas publikavimui yra **TIK VIENAS plėtinys: `catalog-exporter/` (`Catalog & Price Exporter v1.0.0`)**.
