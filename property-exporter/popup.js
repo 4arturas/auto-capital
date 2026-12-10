@@ -6,6 +6,11 @@ const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
 
 const CSV_HEADER = ['Status', 'Address / Title', 'Price', 'Beds', 'Baths', 'Area', 'Price / Unit', 'Listing URL'];
 
+// Keep numeric columns intact while neutralising spreadsheet formula triggers.
+const NUMERIC_COLS = new Set([3, 4]);
+const SAFE_NUMERIC_RE = /^-?\d+(?:\.\d+)?%?$/;
+const FORMULA_TRIGGER_RE = /^[\s\u0000-\u001f]*[=+\-@]/;
+
 const I18N = {
   en: {
     all: 'ALL',
@@ -328,13 +333,25 @@ proInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') handleVerify();
 });
 
+function sanitizeExportCell(cell, colIdx, isHeader) {
+  const str = String(cell ?? '');
+  if (isHeader || !str) return str;
+  if (NUMERIC_COLS.has(colIdx) && SAFE_NUMERIC_RE.test(str.trim())) {
+    return str.trim();
+  }
+  if (FORMULA_TRIGGER_RE.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
 function toCsv(rows) {
   return rows
-    .map(row =>
+    .map((row, rowIdx) =>
       row
-        .map(cell => {
-          const str = String(cell ?? '').replace(/"/g, '""');
-          return /[",\n\r]/.test(str) ? `"${str}"` : str;
+        .map((cell, colIdx) => {
+          const safe = sanitizeExportCell(cell, colIdx, rowIdx === 0).replace(/"/g, '""');
+          return /[",\n\r]/.test(safe) ? `"${safe}"` : safe;
         })
         .join(',')
     )
@@ -343,7 +360,14 @@ function toCsv(rows) {
 
 function toTsv(rows) {
   return rows
-    .map(row => row.map(cell => String(cell ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t'))
+    .map((row, rowIdx) =>
+      row
+        .map((cell, colIdx) => {
+          const clean = String(cell ?? '').replace(/[\t\r\n]+/g, ' ');
+          return sanitizeExportCell(clean, colIdx, rowIdx === 0);
+        })
+        .join('\t')
+    )
     .join('\n');
 }
 

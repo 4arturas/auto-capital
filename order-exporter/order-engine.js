@@ -271,7 +271,19 @@
 
     const findCol = regex => headerCells.findIndex(h => regex.test(h));
     const idxDate = findCol(/\b(?:date|issued|created|time|data|datum|fecha)\b/i);
-    const idxId = findCol(/(?:order|invoice|receipt|number|id|ref|nr|#|numer|rechnung|facture|faktura)/i);
+    // Prefer an ID-like column, but never a date/time column such as "Order Date".
+    let idxId = headerCells.findIndex(
+      h =>
+        /(?:order|invoice|receipt|transaction|number|\bid\b|\bref\b|\bnr\b|#|numer|rechnung|facture|faktura)/i.test(h) &&
+        !/\b(?:date|time|datum|data|fecha|created|issued)\b/i.test(h)
+    );
+    if (idxId < 0) {
+      idxId = headerCells.findIndex(
+        h =>
+          /(?:order|invoice|receipt|number|id|ref|nr|#|numer|rechnung|facture|faktura)/i.test(h) &&
+          !/\b(?:date|time|datum|data|fecha|created|issued)\b/i.test(h)
+      );
+    }
     const idxMerchant = findCol(/\b(?:merchant|vendor|seller|store|supplier|payee|pardavėj|tiekėj|händler)\b/i);
     const idxDesc = findCol(/\b(?:item|product|description|plan|service|summary|detail|prek|aprašym|beschreibung)\b/i);
     const idxSub = findCol(/\b(?:subtotal|net|netto|be\s+pvm|excl)\b/i);

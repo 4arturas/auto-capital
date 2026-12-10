@@ -75,7 +75,14 @@
 
   function parsePriceFromText(text) {
     if (!text) return null;
-    const re = /(?:(?:€|£|\$|USD|EUR|GBP)\s*\d[\d,.'\s]*(?:[kKmM])?|\d[\d,.'\s]*(?:[kKmM])?\s*(?:€|£|\$|EUR|USD|GBP|zł|PLN))(?:\s*\/?\s*(?:mo|month|pcm|wk))?/g;
+    const CURRENCY = '(?:€|£|\\$|USD|EUR|GBP|PLN|CHF|CAD|AUD|zł)';
+    // Thousands groups must be exactly 3 digits, so a price never swallows the
+    // following bed/bath count (e.g. "$1,101,000 2 beds" must end at the price).
+    const AMOUNT = '(?:\\d{1,3}(?:[\\s,.\\u00a0]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)';
+    const re = new RegExp(
+      `(?:${CURRENCY}\\s*${AMOUNT}(?:\\s*[kKmM])?|${AMOUNT}(?:\\s*[kKmM])?\\s*${CURRENCY})(?:\\s*\\/?\\s*(?:mo|month|pcm|wk|week))?`,
+      'gi'
+    );
     let match;
     while ((match = re.exec(text)) !== null) {
       const raw = cleanText(match[0]);

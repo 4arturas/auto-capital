@@ -3,7 +3,7 @@
 Šis dokumentas yra pagrindinis instrukcijų šaltinis DI agentams (įskaitant `opencode` CLI) ir kūrėjui, dirbantiems su **`auto-capital`** monorepo projektu.
 
 > **Einamosios užduotys `opencode` agentui:**
-> - Automatinis Playwright MV3 PRO E2E testavimas (`catalog-exporter`): žr. [`OPENCODE_TEST.md`](./OPENCODE_TEST.md).
+> - Automatinis Playwright MV3 PRO E2E testavimas (`catalog-exporter`, `property-exporter`, `review-exporter`, `order-exporter`): žr. [`OPENCODE_TEST.md`](./OPENCODE_TEST.md).
 > - Publikavimas į Gumroad / CWS / Edge (`catalog-exporter`): žr. [`OPENCODE_TASK.md`](./OPENCODE_TASK.md).
 >
 > Projektas skirtas **pajamų generavimui be tiesioginio bendravimo su klientais** (*Zero-Contact Monetization* / *Fast Follower* mikro-įrankių strategija): kuriame greitus, privatumą gerbiančius, 100 % lokaliai veikiančius naršyklės plėtinius (*Chrome & Microsoft Edge Extensions*) ir monetizuojame juos **Freemium + vienkartinio Lifetime PRO licencijos rakto** modeliu per **Gumroad**.
@@ -30,9 +30,9 @@
 | `easy-scraper/` | **Easy Scraper** | `1.1.0` | **Etaloninis projektas (PARUOŠTAS)** — Chrome ID `oejpnpkomjknngkoppafigbbnkhiclah`, Edge ID `113c6a7b-1968-4d32-8b1a-64e3e7203862`, Gumroad `unptmq` (€9.99) | Naudoti kaip kodo, UI, tekstų ir paveikslėlių šabloną kitiems įrankiams. v1.2 idėja: *Auto-Scroll & Multi-Page Append*. |
 | `lead-extractor/` | **Lead Extractor** | `1.0.0` | **Pateiktas publikavimui** — Chrome ID `pejfcfdcamfmmgmcmiogklcehbfdfdmc` (`Pending review`), Edge Product ID `c557144c-7b24-4cd8-aa81-02bb0811c3cc` (Store ID `0RDCKF0HBH09`, `In review`), Gumroad `lead-extractor-pro` / `v6GdedvLfG2IGyvfyx43NQ==` (€9.99), Privacy Gist `0c42f3c0fb4ba728bbb128e9df60e8d9` | Stebėti Chrome/Edge peržiūrą; patvirtinus patikrinti, kad viešos versijos rodo `1.0.0`, ir įsitikinti, kad Gumroad licencijos raktas atrakina PRO. |
 | `catalog-exporter/` | **Catalog & Price Exporter** | `1.0.0` | **Patvirtintas publikavimui (po code review)** (MV3 kodas, el. parduotuvių prekių, kainų, nuolaidų %, likučių ir SKU eksportas, On Sale / In Stock / Out of Stock filtrai, Multi-Page Catalog, 6 kalbos, 10 PNG vizualų ir visi 7 CWS-saugūs aprašai `catalog-exporter/README.md`) | **Einamasis `opencode` taikinys** pagal [`OPENCODE_TASK.md`](./OPENCODE_TASK.md): sukurti Privacy Gist + Gumroad produktą (`catalog-exporter-pro`, €9.99), įrašyti `GUMROAD_PRODUCT_ID` į `popup.js`, supakuoti `.zip` ir pateikti į Chrome Web Store bei Microsoft Edge Add-ons. |
-| `property-exporter/` | **Property Exporter** | `1.0.0` | **Sustabdytas papildomam testavimui (NEPUBLIKUOTI)** (MV3 kodas, `Price/Unit` ROI skaičiavimas, Sale/Rent/Sold filtrai, Multi-Page Comps List, 6 kalbos, 10 PNG vizualų, `property-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Prieš registraciją reikia atlikti papildomą kodo peržiūrą ir testavimą. |
-| `review-exporter/` | **Review Exporter** | `1.0.0` | **Sustabdytas papildomam testavimui (NEPUBLIKUOTI)** (MV3 kodas, 1-2★ / 3★ / 4-5★ atsiliepimų filtrai, Multi-Page Review List, 6 kalbos, 10 PNG vizualų, `review-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Prieš registraciją reikia atlikti papildomą kodo peržiūrą ir testavimą. |
-| `order-exporter/` | **Order & Invoice Exporter** | `1.0.0` | **Sustabdytas papildomam testavimui (NEPUBLIKUOTI)** (MV3 kodas, užsakymų istorijos, PVM/VAT sumų ir PDF sąskaitų nuorodų eksportas, Paid / Refunded / PDF filtrai, Multi-Page Ledger, 6 kalbos, 10 PNG vizualų, `order-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Prieš registraciją reikia atlikti papildomą kodo peržiūrą ir testavimą. |
+| `property-exporter/` | **Property Exporter** | `1.0.0` | **Ištestuotas Playwright E2E (49/49), dar NEPUBLIKUOTI** (MV3 kodas, `Price/Unit` ROI skaičiavimas, Sale/Rent/Sold filtrai, Multi-Page Comps List, 6 kalbos, 10 PNG vizualų, `property-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Kodo peržiūra ir E2E atlikti; prieš registraciją reikia vartotojo sprendimo dėl publikavimo. |
+| `review-exporter/` | **Review Exporter** | `1.0.0` | **Ištestuotas Playwright E2E (50/50), dar NEPUBLIKUOTI** (MV3 kodas, 1-2★ / 3★ / 4-5★ atsiliepimų filtrai, Multi-Page Review List, 6 kalbos, 10 PNG vizualų, `review-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Kodo peržiūra ir E2E atlikti; prieš registraciją reikia vartotojo sprendimo dėl publikavimo. |
+| `order-exporter/` | **Order & Invoice Exporter** | `1.0.0` | **Ištestuotas Playwright E2E (50/50), dar NEPUBLIKUOTI** (MV3 kodas, užsakymų istorijos, PVM/VAT sumų ir PDF sąskaitų nuorodų eksportas, Paid / Refunded / PDF filtrai, Multi-Page Ledger, 6 kalbos, 10 PNG vizualų, `order-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Kodo peržiūra ir E2E atlikti; prieš registraciją reikia vartotojo sprendimo dėl publikavimo. |
 
 *(Ankstesni bendriniai B2C prototipai `focus-reader/`, `gmail-unclip/` ir `speed-controller/` pašalinti kaip silpnos monetizacijos kryptys su didele nemokama konkurencija — portfelis fokusuojamas tik į B2B / duomenų eksporto ir darbo našumo mikro-įrankius.)*
 
@@ -433,3 +433,11 @@ Prieš publikuojant plėtinį (arba išleidžiant atnaujinimą), plėtinį galim
 - Pilnas gidas ir užduotis `opencode` agentui: [`OPENCODE_TEST.md`](./OPENCODE_TEST.md).
 - **Pagrindinis principas („Staged Temp Extension“):** produkcinis `manifest.json` (`["activeTab", "scripting", "storage"]`) lieka 100 % nepaliestas, o Playwright testų paleidiklis (`tests/e2e/*.e2e.mjs`) nusikopijuoja plėtinį į `os.tmpdir()`, laikinoje kopijoje prideda `__test_sw.js` (`extId` nustatymui), `<all_urls>` + `tabs` ir `chrome.tabs.query` maršrutizatorių į atidarytą `https://` tabą, bei paleidžia `chromium.launchPersistentContext(..., { channel: 'chromium', headless: true })`.
 - Testas automatiškai patikrina FREE 15 įrašų limitą, PRO atrakinimą su `PRO-2026`, Multi-Page sujungimą ir deduplikaciją per `chrome.storage.local`, filtrus, tikrą CSV failo atsiuntimą (`download` event su UTF-8 BOM), TSV iškarpinę ir realių svetainių duomenų švarą.
+- Esami rinkiniai (paleidžiama iš repo šaknies; prieš tai `cd tests/e2e && npm install`, jei dar nėra `node_modules`):
+  ```bash
+  node tests/e2e/catalog-exporter.e2e.mjs   # 73/73
+  node tests/e2e/property-exporter.e2e.mjs  # 49/49
+  node tests/e2e/review-exporter.e2e.mjs    # 50/50
+  node tests/e2e/order-exporter.e2e.mjs     # 50/50
+  ```
+  Bendri pagalbiniai metodai (staging, popup, CSV/TSV, fixture serveris) yra `tests/e2e/lib/harness.mjs`. Live smoke matrix sąmoningai ribojamas tik viešų testavimo svetainių (`books.toscrape.com`, `webscraper.io`, `scrapeme.live`) neigiamoms/teigiamoms patikroms, kad nebūtume užblokuoti kaip robotai.

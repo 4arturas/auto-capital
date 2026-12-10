@@ -53,6 +53,17 @@
     return 'Pos';
   }
 
+  // UI copy shown instead of actual reviews ("There are no reviews yet",
+  // "Be the first to review...") must never be exported as a review.
+  const EMPTY_REVIEW_RE =
+    /(?:there\s+are\s+no\s+reviews|no\s+reviews?\s+(?:yet|found|available)|be\s+the\s+first\s+to\s+(?:review|leave)|no\s+customer\s+reviews|not\s+yet\s+reviewed|nobody\s+has\s+reviewed|still\s+no\s+reviews|noch\s+keine\s+bewertung|es\s+gibt\s+noch\s+keine|sei\s+der\s+erste|sé\s+el\s+primero|soyez\s+le\s+premier|sê\s+o\s+primeiro|seja\s+o\s+primeiro|bądź\s+pierwsz\w*)/i;
+
+  function isInsideFormOrControl(node) {
+    if (!node || node.nodeType !== 1) return false;
+    if (/^(?:FORM|SELECT|OPTION|INPUT|TEXTAREA|BUTTON|LABEL)$/i.test(node.tagName)) return true;
+    return Boolean(node.closest?.('form'));
+  }
+
   function extractRatingFromElement(el) {
     if (!el) return null;
     const attrCandidates = [
@@ -71,6 +82,7 @@
       '[data-hook*="review-star-rating"], [data-hook*="cmps-review-star-rating"], [data-service-review-rating], [data-rating], [data-score], [aria-label*="star" i], [aria-label*="out of 5" i], [class*="a-star-"], [class*="star-rating"], [class*="rating"], [itemprop="ratingValue"]'
     );
     for (const node of starNodes) {
+      if (isInsideFormOrControl(node)) continue;
       const cands = [
         node.getAttribute?.('data-service-review-rating'),
         node.getAttribute?.('data-rating'),
@@ -88,7 +100,7 @@
 
     // Count filled star SVGs inside small star containers
     const starContainer = el.querySelector('[class*="star" i], [class*="rating" i]');
-    if (starContainer) {
+    if (starContainer && !isInsideFormOrControl(starContainer)) {
       const filled = starContainer.querySelectorAll('svg[fill]:not([fill="none"]), .filled, .active, [class*="full" i]');
       if (filled.length >= 1 && filled.length <= 5) return filled.length;
     }
@@ -125,6 +137,7 @@
     if (!body && !title) return;
     const textLen = (body || title).length;
     if (textLen < 6) return;
+    if (EMPTY_REVIEW_RE.test(body || title)) return;
 
     const rating = normalizeRating(item.rating);
     if (!rating) return;
@@ -211,6 +224,7 @@
   const candidates = Array.from(document.querySelectorAll(reviewSelectors));
   for (const el of candidates) {
     if (reviews.length >= 500) break;
+    if (el.closest('form')) continue;
 
     // Skip wrapper containers holding multiple child reviews
     const childReviews = el.querySelectorAll('[data-hook="review"], [itemprop="review"], .jdgm-rev, .spr-review, [class*="review-card"], [class*="review-item"]');
@@ -218,6 +232,7 @@
 
     const fullText = cleanText(el.innerText || el.textContent || '');
     if (fullText.length < 15 || fullText.length > 5000) continue;
+    if (EMPTY_REVIEW_RE.test(fullText)) continue;
 
     const rating = extractRatingFromElement(el);
     if (!rating) continue;
