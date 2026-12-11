@@ -190,27 +190,41 @@ test('requires a confirmed purchase and persists activation for the configured p
   const productId = 'local-test-product';
   const testLicense = 'Case-Sensitive-Fixture';
   let response = { success: true, purchase: { refunded: true } };
+  let status = 200;
   const submitted = [];
   await page.route('https://api.gumroad.com/v2/licenses/verify', route => {
     submitted.push(Object.fromEntries(new URLSearchParams(route.request().postData())));
-    return route.fulfill({ json: response, headers: { 'Access-Control-Allow-Origin': base } });
+    return route.fulfill({ status, json: response, headers: { 'Access-Control-Allow-Origin': base } });
   });
   await openPopup(page, [], { productId, pro: true });
   await page.locator('#btn-pro').click();
   assert(await page.locator('#btn-buy').isVisible());
   const input = page.locator('#pro-input');
   await input.fill(testLicense);
-  await input.press('Enter');
-  await page.getByText('Invalid license key', { exact: true }).waitFor();
-  assert(!(await page.locator('#pro-pill').isVisible()));
+  for (const [invalidStatus, invalidBody] of [
+    [200, response],
+    [200, { success: true, purchase: [] }],
+    [200, { success: true, purchase: 'unexpected response' }],
+    [500, { success: true, purchase: { refunded: false, chargebacked: false } }],
+  ]) {
+    status = invalidStatus;
+    response = invalidBody;
+    await input.press('Enter');
+    await page.waitForFunction(() => !document.getElementById('btn-verify').disabled);
+    assert(!(await page.locator('#pro-pill').isVisible()));
+    assert.equal(await page.locator('#pro-status').textContent(), invalidStatus === 500
+      ? 'Could not verify or save the license. Try again.'
+      : 'Invalid license key');
+  }
 
+  status = 200;
   response = { success: true, purchase: { refunded: false, chargebacked: false } };
   await input.press('Enter');
   await page.locator('#pro-pill').waitFor();
-  assert.deepEqual(submitted, Array(2).fill({ product_id: productId, license_key: testLicense, increment_uses_count: 'true' }));
+  assert.deepEqual(submitted, Array(5).fill({ product_id: productId, license_key: testLicense, increment_uses_count: 'true' }));
   await page.reload();
   await page.locator('#pro-pill').waitFor();
-  assert.equal(submitted.length, 2);
+  assert.equal(submitted.length, 5);
 });
 
 test('keeps the previous saved count when a comps write fails', async t => {

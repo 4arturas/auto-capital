@@ -135,10 +135,13 @@ test('keeps only confirmed payments in PAID and preserves distinct currencies in
     <tr><td>ORD-001</td><td>2026-03-01</td><td>40.00</td><td>EUR</td><td>Paid</td></tr>
     <tr><td>ORD-002</td><td>2026-03-01</td><td>50.00</td><td>USD</td><td>Pending</td></tr>
     <tr><td>ORD-003</td><td>2026-03-01</td><td>30.00</td><td>USD</td><td></td></tr>
+    <tr><td>ORD-004</td><td>2026-03-01</td><td>60.00</td><td>USD</td><td>Partially paid</td></tr>
+    <tr><td>ORD-005</td><td>2026-03-01</td><td>70.00</td><td>USD</td><td>Order complete</td></tr>
+    <tr><td>ORD-006</td><td>2026-03-01</td><td>80.00</td><td>USD</td><td>Payment completed</td></tr>
     </table>`);
   const saved = rows.filter(r => r[9] === 'USD' && r[2] === 'ORD-001');
   await openPopup(page, rows, { saved });
-  assert.equal(await page.locator('#ord-count').textContent(), '4');
+  assert.equal(await page.locator('#ord-count').textContent(), '7');
   await page.locator('#filter-paid').click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -148,6 +151,7 @@ test('keeps only confirmed payments in PAID and preserves distinct currencies in
   assert.deepEqual(csv.split('\r\n').slice(1), [
     `2026-03-01,ORD-001,orders.test,,,,,40.00,USD,Paid,,${base}/history`,
     `2026-03-01,ORD-001,orders.test,,,,,40.00,EUR,Paid,,${base}/history`,
+    `2026-03-01,ORD-006,orders.test,,,,,80.00,USD,Paid,,${base}/history`,
   ]);
 });
 

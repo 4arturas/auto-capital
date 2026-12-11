@@ -333,7 +333,8 @@ async function verifyLicenseKey(key) {
   if (resp.status >= 500 || resp.status === 429) throw new Error('License service unavailable');
   const json = await resp.json();
   const { success, purchase } = json;
-  return resp.ok && success === true && Boolean(purchase && !purchase.refunded && !purchase.chargebacked);
+  return resp.ok && success === true && Boolean(purchase && typeof purchase === 'object' &&
+    !Array.isArray(purchase) && !purchase.refunded && !purchase.chargebacked);
 }
 
 async function handleVerify() {

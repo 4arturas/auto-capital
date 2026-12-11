@@ -111,13 +111,13 @@
     if (s.includes('return') || s.includes('retour')) {
       return 'Returned';
     }
-    if (s.includes('pending') || s.includes('unpaid') || s.includes('not paid') || s.includes('open') || s.includes('due') || s.includes('processing') || s.includes('laukiama')) {
+    if (s.includes('pending') || s.includes('unpaid') || s.includes('not paid') || s.includes('open') || s.includes('due') || s.includes('processing') || s.includes('laukiama') || /\bpartial(?:ly)? (?:paid|payment)\b/.test(s)) {
       return 'Pending';
     }
     if (s.includes('deliver') || s.includes('shipped') || s.includes('pristatyta') || s.includes('geliefert')) {
       return 'Delivered';
     }
-    if (/\b(?:paid|(?:order|payment)paid|paymentcomplete|complete[ds]?|settled|apmokėta|bezahlt|pagado|payé|opłacono)\b/i.test(s)) {
+    if (/\b(?:paid|(?:order|payment)paid|payment\s*completed?|settled|apmokėta|bezahlt|pagado|payé|opłacono)\b/i.test(s)) {
       return 'Paid';
     }
     return 'Unknown';

@@ -19,7 +19,7 @@ node --test --test-force-exit tests/e2e/order-exporter.test.cjs
 node tests/e2e/order-exporter.e2e.mjs
 ```
 
-The Paid filter includes only Paid or Delivered orders. Unrecognized or missing payment statuses are exported as Unknown and remain in All. If a ledger save or clear fails, the previously saved ledger stays unchanged.
+The Paid filter includes only Paid or Delivered orders. Partial payments are Pending. A generic completion status such as "Order complete" does not confirm payment and remains in All as Unknown. If a ledger save or clear fails, the previously saved ledger stays unchanged.
 
 Monetary columns share the order currency. Components explicitly denominated in another currency are left blank, not converted. Set the internal `GUMROAD_PRODUCT_ID` before release to enable checkout and Gumroad license validation.
 
