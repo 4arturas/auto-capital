@@ -1,20 +1,26 @@
 (function () {
+  const SKIPPED_CONTENT = 'script, style, noscript, template, svg, code, pre';
+
   function cleanText(str) {
     if (!str) return '';
     return String(str).replace(/\s+/g, ' ').trim();
   }
 
   function decodeCfEmail(hex) {
+    if (!/^(?:[a-f0-9]{2}){2,}$/i.test(hex || '')) return '';
+    const key = parseInt(hex.slice(0, 2), 16);
+    let out = '';
+    for (let i = 2; i < hex.length; i += 2) {
+      out += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16) ^ key);
+    }
+    return out;
+  }
+
+  function decodeUriPart(value) {
     try {
-      if (!hex || hex.length < 4 || hex.length % 2 !== 0) return '';
-      const key = parseInt(hex.slice(0, 2), 16);
-      let out = '';
-      for (let i = 2; i < hex.length; i += 2) {
-        out += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16) ^ key);
-      }
-      return out;
+      return decodeURIComponent(value);
     } catch (_) {
-      return '';
+      return value;
     }
   }
 
@@ -30,10 +36,7 @@
 
   function normalizeEmail(raw) {
     if (!raw) return '';
-    let s = String(raw)
-      .replace(/^mailto:/i, '')
-      .split('?')[0]
-      .split('#')[0]
+    const s = String(raw)
       .trim()
       .replace(/^[<>("'\[{]+|[<>)"'\]}.,;:!?]+$/g, '')
       .toLowerCase();
@@ -58,16 +61,10 @@
 
   function normalizePhone(raw, fromHref) {
     if (!raw) return null;
-    let cleaned = String(raw)
-      .replace(/^tel:/i, '')
-      .split('?')[0]
-      .split('#')[0]
-      .replace(/(?:ext\.?|extension|x)\s*\d+$/i, '')
+    const cleaned = decodeUriPart(String(raw).replace(/^tel:/i, '').split(/[?#]/, 1)[0])
+      .replace(/(?:;\s*ext\s*=|ext\.?|extension|x)\s*\d+$/i, '')
       .trim();
-
-    try {
-      cleaned = decodeURIComponent(cleaned);
-    } catch (_) {}
+    if (!/^\+?[\d()\s.-]+$/.test(cleaned)) return null;
 
     const hasPlus = cleaned.trim().startsWith('+');
     const digits = cleaned.replace(/\D/g, '');
@@ -89,9 +86,7 @@
       if (!/[\s\-.]/.test(cleaned)) return null;
     }
 
-    const key = digits.length >= 10 ? digits.slice(-10) : digits;
-    const display = cleanText(cleaned.replace(/[^\d+()\-\s.]/g, ''));
-    return { key, display: display || (hasPlus ? '+' + digits : digits) };
+    return { key: digits, display: cleanText(cleaned) };
   }
 
   const SOCIAL_PLATFORMS = [
@@ -105,20 +100,11 @@
     { name: 'Telegram', hostRe: /^(?:t\.me|telegram\.me)$/i, badPathRe: /^\/(?:share|iv|joinchat\/?$|addstickers)(?:\/|$)/i, keepDepth: 1 }
   ];
 
-  function parseSocialUrl(rawHref) {
-    if (!rawHref) return null;
-    let u;
-    try {
-      u = new URL(rawHref, window.location.origin);
-    } catch (_) {
-      return null;
-    }
-    if (!/^https?:$/i.test(u.protocol)) return null;
-    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+  function parseSocialUrl(host, pathname) {
     const spec = SOCIAL_PLATFORMS.find(p => p.hostRe.test(host));
     if (!spec) return null;
 
-    const cleanPath = u.pathname.replace(/\/+$/, '');
+    const cleanPath = pathname.replace(/\/+$/, '');
     if (!cleanPath || cleanPath === '/') return null;
     if (spec.badPathRe.test(cleanPath)) return null;
 
@@ -136,20 +122,52 @@
     }
     if (spec.name === 'TikTok' && !parts[0].startsWith('@')) return null;
 
-    const kept = parts.slice(0, spec.keepDepth).join('/');
+    const depth = spec.name === 'YouTube' && parts[0].startsWith('@') ? 1 : spec.keepDepth;
+    const kept = parts.slice(0, depth).join('/');
     const canonical = `https://${host}/${kept}`;
     return { platform: spec.name, url: canonical, key: canonical.toLowerCase() };
   }
 
+  function isVisible(el) {
+    return !el.closest(SKIPPED_CONTENT) &&
+      (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ??
+        (el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible'));
+  }
+
+  function readVisibleText(root) {
+    const chunks = [];
+    function visit(el) {
+      if (el.matches(SKIPPED_CONTENT)) return;
+      const { display, visibility, opacity, contentVisibility } = getComputedStyle(el);
+      if (display === 'none' || opacity === '0' || contentVisibility === 'hidden') return;
+      const separatesText = el.localName === 'br' || (display !== 'contents' && !display.startsWith('inline'));
+      if (separatesText) chunks.push('\n');
+      if (el.localName === 'details' && !el.open) {
+        const summary = el.querySelector(':scope > summary');
+        if (summary) visit(summary);
+      } else {
+        for (const node of el.childNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE) visit(node);
+          if (node.nodeType === Node.TEXT_NODE && visibility === 'visible') {
+            chunks.push(node.data.replace(/[\r\n\f]+/g, ' '));
+          }
+        }
+      }
+      if (separatesText) chunks.push('\n');
+    }
+    visit(root);
+    return chunks.join('');
+  }
+
   function findContextLabel(el, fallbackValue) {
-    if (!el || !el.closest) return '';
-    const ownText = cleanText(el.textContent || el.getAttribute?.('aria-label') || '');
+    if (!el) return '';
+    const ownText = cleanText(readVisibleText(el) || el.getAttribute('aria-label'));
     const card = el.closest('tr, li, article, address, section, [class*="card"], [class*="team"], [class*="member"], [class*="contact"], [class*="author"], [class*="profile"]') || el.parentElement;
     if (card) {
-      const heading = card.querySelector('h1, h2, h3, h4, h5, strong, b, td:first-child');
-      const hText = cleanText(heading?.textContent || '');
-      if (hText && hText.length >= 2 && hText.length <= 70 && hText.toLowerCase() !== String(fallbackValue).toLowerCase()) {
-        return hText;
+      for (const heading of card.querySelectorAll('h1, h2, h3, h4, h5, strong, b, td:first-child')) {
+        if (!isVisible(heading)) continue;
+        const hText = cleanText(readVisibleText(heading));
+        if (hText.length >= 2 && hText.length <= 70 && hText.toLowerCase() !== fallbackValue.toLowerCase()) return hText;
       }
     }
     if (ownText && ownText.length >= 2 && ownText.length <= 70 && ownText.toLowerCase() !== String(fallbackValue).toLowerCase() && !ownText.includes('@')) {
@@ -182,64 +200,67 @@
     leads.push(['Phone', parsed.display, label, window.location.hostname.replace(/^www\./, ''), pageTitle, pageUrl]);
   }
 
-  function addSocial(rawHref, contextEl) {
-    const parsed = parseSocialUrl(rawHref);
+  function addSocial(host, pathname, contextEl) {
+    const parsed = parseSocialUrl(host, pathname);
     if (!parsed || seenSocials.has(parsed.key)) return;
     seenSocials.add(parsed.key);
     const label = findContextLabel(contextEl, parsed.url);
     leads.push(['Social', parsed.url, label, parsed.platform, pageTitle, pageUrl]);
   }
 
-  // 1. Cloudflare protected emails ([data-cfemail] & /cdn-cgi/l/email-protection#hex)
+  // 1. Cloudflare email placeholders in the rendered page
   document.querySelectorAll('[data-cfemail]').forEach(el => {
+    if (!isVisible(el)) return;
     const decoded = decodeCfEmail(el.getAttribute('data-cfemail'));
     if (decoded) addEmail(decoded, el);
   });
 
   // 2. Anchor links (mailto:, tel:, whatsapp, social links)
   document.querySelectorAll('a[href]').forEach(a => {
-    const rawHref = a.getAttribute('href') || '';
-    if (!rawHref) return;
+    const rawHref = a.getAttribute('href').trim();
+    if (!rawHref || !isVisible(a)) return;
     if (/^mailto:/i.test(rawHref)) {
-      addEmail(rawHref, a);
-      return;
-    }
-    if (rawHref.includes('/cdn-cgi/l/email-protection#')) {
-      const hex = rawHref.split('#')[1] || '';
-      const decoded = decodeCfEmail(hex);
-      if (decoded) addEmail(decoded, a);
+      for (const recipient of rawHref.slice(7).split(/[?#]/, 1)[0].split(',')) {
+        addEmail(decodeUriPart(recipient), a);
+      }
       return;
     }
     if (/^tel:/i.test(rawHref)) {
       addPhone(rawHref, true, a);
       return;
     }
-    if (/wa\.me\/\d+|api\.whatsapp\.com\/send\?phone=\d+/i.test(rawHref)) {
-      const m = rawHref.match(/(?:wa\.me\/|phone=)(\d{7,15})/i);
-      if (m) addPhone('+' + m[1], true, a);
+    let url;
+    try {
+      url = new URL(rawHref, document.baseURI);
+    } catch (_) {
       return;
     }
-    addSocial(a.href || rawHref, a);
+    if (!/^https?:$/.test(url.protocol)) return;
+    const { origin, pathname, hash, searchParams } = url;
+    if (origin === window.location.origin && pathname === '/cdn-cgi/l/email-protection') {
+      addEmail(decodeCfEmail(hash.slice(1)), a);
+      return;
+    }
+    const host = url.hostname.replace(/^www\./, '');
+    const whatsappNumber = host === 'wa.me' ? pathname.replace(/^\/|\/$/g, '') :
+      /^(?:api|web)\.whatsapp\.com$/.test(host) && pathname === '/send' ? searchParams.get('phone') : null;
+    if (whatsappNumber && /^\+?\d{7,15}$/.test(whatsappNumber)) {
+      addPhone('+' + whatsappNumber.replace(/^\+/, ''), true, a);
+      return;
+    }
+    addSocial(host, pathname, a);
   });
 
   // 3. Visible text scan (emails, obfuscated [at]/[dot] emails, and phone numbers)
-  const bodyClone = document.body ? document.body.cloneNode(true) : null;
-  if (bodyClone) {
-    bodyClone.querySelectorAll('script, style, noscript, svg, code, pre').forEach(el => el.remove());
-    const rawText = bodyClone.innerText || bodyClone.textContent || '';
-    const preparedText = deobfuscateText(rawText);
-
-    const emailRe = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9\-]+(?:\.[a-zA-Z0-9\-]+)+/g;
-    let em;
-    while ((em = emailRe.exec(preparedText)) !== null) {
-      addEmail(em[0], null);
-    }
-
-    const phoneRe = /(?:\+\d{1,3}[\s.\-]+\(?\d{1,4}\)?[\s.\-]+\d{4,8}|(?:\+\d{1,3}[\s.\-]?)?(?:\(\d{2,4}\)[\s.\-]?|\d{2,4}[\s.\-])\d{3,4}[\s.\-]\d{2,4}(?:[\s.\-]\d{2,4})?)/g;
-    let pm;
-    while ((pm = phoneRe.exec(rawText)) !== null) {
-      addPhone(pm[0], false, null);
-    }
+  const rawText = document.body ? readVisibleText(document.body) : '';
+  const emailRe = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9\-]+(?:\.[a-zA-Z0-9\-]+)+/g;
+  const phoneRe = /(?:\+\d{1,3}[\s.\-]+\(?\d{1,4}\)?[\s.\-]+\d{4,8}|(?:\+\d{1,3}[\s.\-]?)?(?:\(\d{2,4}\)[\s.\-]?|\d{2,4}[\s.\-])\d{3,4}[\s.\-]\d{2,4}(?:[\s.\-]\d{2,4})?)/g;
+  const lines = rawText.split('\n');
+  for (const line of lines) {
+    for (const [email] of deobfuscateText(line).matchAll(emailRe)) addEmail(email, null);
+  }
+  for (const line of lines) {
+    for (const [phone] of line.matchAll(phoneRe)) addPhone(phone, false, null);
   }
 
   const counts = {

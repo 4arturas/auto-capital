@@ -299,6 +299,11 @@
       text-align: center;
       color: #94a3b8;
     }
+    .pro-input-row[hidden], .btn-buy[hidden] { display: none; }
+    .action-status:not(:empty) {
+      margin-top: 8px;
+      color: #fca5a5;
+    }
 
     /* Help Panel */
     .help-panel {
@@ -352,12 +357,12 @@
     <span class="pro-pill" id="pro-pill">PRO</span>
   </div>
   <div class="header-controls">
-    <button class="icon-toggle pro-key" id="btn-pro">
+    <button class="icon-toggle pro-key" id="btn-pro" aria-label="PRO license" aria-controls="pro-panel">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;">
         <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
       </svg>
     </button>
-    <button class="icon-toggle" id="btn-help">?</button>
+    <button class="icon-toggle" id="btn-help" aria-label="Help" aria-controls="help-panel">?</button>
   </div>
 </div>
 
@@ -382,13 +387,13 @@
   </div>
 </div>
 
-<div class="limit-banner" id="limit-banner">
+<button type="button" class="limit-banner" id="limit-banner" aria-controls="pro-panel">
   <span id="limit-text">🔒 +0</span>
   <span>PRO →</span>
-</div>
+</button>
 
 <div class="actions">
-  <button class="btn-csv" id="btn-csv">
+  <button class="btn-csv" id="btn-csv" disabled>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
       <polyline points="7 10 12 15 17 10"/>
@@ -397,7 +402,7 @@
     <span>CSV</span>
   </button>
 
-  <button class="btn-copy" id="btn-copy">
+  <button class="btn-copy" id="btn-copy" disabled>
     <svg id="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="9" y="9" width="13" height="13" rx="2"/>
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
@@ -407,24 +412,25 @@
 </div>
 
 <div class="list-bar">
-  <button class="btn-append" id="btn-append">
+  <button class="btn-append" id="btn-append" disabled>
     <span id="append-label">+ List (0)</span>
   </button>
-  <button class="btn-clear" id="btn-clear">
+  <button class="btn-clear" id="btn-clear" aria-label="Clear saved leads">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;">
       <polyline points="3 6 5 6 21 6"/>
       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
     </svg>
   </button>
 </div>
+<div class="pro-status action-status" id="action-status" role="status"></div>
 
 <div class="pro-panel" id="pro-panel">
-  <div class="pro-input-row">
-    <input type="text" class="pro-input" id="pro-input" placeholder="XXXXXXXX-XXXX-XXXX-XXXX" spellcheck="false">
-    <button class="btn-verify" id="btn-verify">✓</button>
-  </div>
-  <a href="#" target="_blank" class="btn-buy" id="btn-buy">🔓 Unlock Unlimited — €9.99</a>
-  <div class="pro-status" id="pro-status"></div>
+  <form class="pro-input-row" id="pro-form">
+    <input type="text" class="pro-input" id="pro-input" aria-label="License key" placeholder="XXXXXXXX-XXXX-XXXX-XXXX" spellcheck="false">
+    <button type="submit" class="btn-verify" id="btn-verify" aria-label="Verify license" disabled>✓</button>
+  </form>
+  <a href="#" target="_blank" rel="noopener noreferrer" class="btn-buy" id="btn-buy">🔓 Unlock Unlimited — €9.99</a>
+  <div class="pro-status" id="pro-status" role="status"></div>
 </div>
 
 <div class="help-panel" id="help-panel">

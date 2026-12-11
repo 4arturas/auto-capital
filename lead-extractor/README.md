@@ -10,6 +10,21 @@ echo "Sekmingai sukurtas: $(pwd)/lead-extractor.zip"
 
 ---
 
+## Local regression tests
+
+From the repository root, with Microsoft Edge installed:
+
+```powershell
+npm install --prefix .\tests\e2e --no-package-lock
+node --test .\tests\e2e\lead-extractor.test.cjs
+```
+
+The tests use local fixtures and simulated Gumroad responses. A new customer activation requires a successful Gumroad verification; a connection error does not unlock PRO. Existing local activations still work offline. Development keys are accepted only in unpacked developer installations.
+
+The scan ignores hidden contact data and code samples. CSV and clipboard exports prefix formula-like cells (including international numbers beginning with `+`) with an apostrophe to keep them as text in spreadsheets. A plain-text CSV reader may show the prefix.
+
+---
+
 ## 0. Publikavimo būsena ir ID (2026-12)
 
 | Kanālas | Reikšmė |

@@ -1,5 +1,4 @@
 const FREE_LEAD_LIMIT = 15;
-// Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see OPENCODE_TASK.md)
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/lead-extractor-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = 'v6GdedvLfG2IGyvfyx43NQ==';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
@@ -18,6 +17,9 @@ const I18N = {
     freeLimit: 'Free limit: 15 leads / export',
     proActive: '✓ PRO Unlocked (Unlimited + Multi-Page)',
     invalidKey: 'Invalid license key',
+    verifyError: 'Could not verify the license. Try again.',
+    listError: 'Could not update the saved list. Try again.',
+    copyError: 'Could not copy to clipboard.',
     buyBtn: '🔓 Unlock Unlimited — €9.99',
   },
   lt: {
@@ -31,6 +33,9 @@ const I18N = {
     freeLimit: 'Nemokamai: iki 15 kontaktų',
     proActive: '✓ PRO aktyvuotas (Neribota + Sąrašas)',
     invalidKey: 'Neteisingas licencijos raktas',
+    verifyError: 'Nepavyko patikrinti licencijos. Bandykite dar kartą.',
+    listError: 'Nepavyko atnaujinti išsaugoto sąrašo. Bandykite dar kartą.',
+    copyError: 'Nepavyko nukopijuoti į iškarpinę.',
     buyBtn: '🔓 Atrakinti neribotai — €9.99',
   },
   de: {
@@ -44,6 +49,9 @@ const I18N = {
     freeLimit: 'Gratis-Limit: 15 Kontakte',
     proActive: '✓ PRO Aktiviert (Unbegrenzt)',
     invalidKey: 'Ungültiger Lizenzschlüssel',
+    verifyError: 'Lizenzprüfung fehlgeschlagen. Bitte erneut versuchen.',
+    listError: 'Liste konnte nicht aktualisiert werden. Bitte erneut versuchen.',
+    copyError: 'Kopieren in die Zwischenablage fehlgeschlagen.',
     buyBtn: '🔓 Unbegrenzt freischalten — €9.99',
   },
   es: {
@@ -57,6 +65,9 @@ const I18N = {
     freeLimit: 'Límite gratis: 15 contactos',
     proActive: '✓ PRO Activado (Ilimitado)',
     invalidKey: 'Clave no válida',
+    verifyError: 'No se pudo verificar la licencia. Inténtalo de nuevo.',
+    listError: 'No se pudo actualizar la lista guardada. Inténtalo de nuevo.',
+    copyError: 'No se pudo copiar al portapapeles.',
     buyBtn: '🔓 Desbloquear ilimitado — €9.99',
   },
   fr: {
@@ -70,6 +81,9 @@ const I18N = {
     freeLimit: 'Limite gratuite : 15 contacts',
     proActive: '✓ PRO Activé (Illimité)',
     invalidKey: 'Clé invalide',
+    verifyError: 'Impossible de vérifier la licence. Réessayez.',
+    listError: 'Impossible de mettre à jour la liste enregistrée. Réessayez.',
+    copyError: 'Impossible de copier dans le presse-papiers.',
     buyBtn: '🔓 Débloquer illimité — €9.99',
   },
   pl: {
@@ -83,6 +97,9 @@ const I18N = {
     freeLimit: 'Limit darmowy: 15 kontaktów',
     proActive: '✓ PRO Aktywne (Bez limitu)',
     invalidKey: 'Nieprawidłowy klucz',
+    verifyError: 'Nie udało się zweryfikować licencji. Spróbuj ponownie.',
+    listError: 'Nie udało się zaktualizować listy. Spróbuj ponownie.',
+    copyError: 'Nie udało się skopiować do schowka.',
     buyBtn: '🔓 Odblokuj bez limitu — €9.99',
   },
 };
@@ -111,10 +128,12 @@ const btnHelp = document.getElementById('btn-help');
 const btnPro = document.getElementById('btn-pro');
 const proPill = document.getElementById('pro-pill');
 const proPanel = document.getElementById('pro-panel');
+const proForm = document.getElementById('pro-form');
 const proInput = document.getElementById('pro-input');
 const btnVerify = document.getElementById('btn-verify');
 const btnBuy = document.getElementById('btn-buy');
 const proStatus = document.getElementById('pro-status');
+const actionStatus = document.getElementById('action-status');
 const helpPanel = document.getElementById('help-panel');
 const copyIcon = document.getElementById('copy-icon');
 
@@ -133,6 +152,9 @@ let proOpen = false;
 let activeFilter = 'all';
 let pageLeads = [];
 let savedLeads = [];
+let listBusy = true;
+let listLoaded = false;
+let copyTimer;
 
 function getSourcePool() {
   if (isPro && savedLeads.length > 0) {
@@ -143,25 +165,30 @@ function getSourcePool() {
 
 function mergeUniqueLeads(listA, listB) {
   const map = new Map();
-  for (const row of [...listA, ...listB]) {
-    const key = `${row[0]}::${String(row[1] || '').toLowerCase()}`;
-    if (!map.has(key)) map.set(key, row);
+  for (const list of [listA, listB]) {
+    for (const row of list) {
+      const [type, contact] = row;
+      const key = `${type}::${type === 'Phone' ? contact.replace(/\D/g, '') : contact.toLowerCase()}`;
+      if (!map.has(key)) map.set(key, row);
+    }
   }
   return Array.from(map.values());
 }
 
-function getFilteredLeads() {
-  const pool = getSourcePool();
+function getFilteredLeads(pool = getSourcePool()) {
   if (activeFilter === 'all') return pool;
   return pool.filter(r => r[0] === activeFilter);
 }
 
-function updateUIState() {
+function updateLicenseState() {
   proPill.classList.toggle('visible', isPro);
-  btnBuy.style.display = isPro ? 'none' : 'flex';
+  proForm.hidden = isPro;
+  btnBuy.hidden = isPro;
   proStatus.textContent = isPro ? t.proActive : t.freeLimit;
   proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
+}
 
+function updateUIState() {
   const pool = getSourcePool();
   const emailCount = pool.filter(r => r[0] === 'Email').length;
   const phoneCount = pool.filter(r => r[0] === 'Phone').length;
@@ -171,6 +198,8 @@ function updateUIState() {
   cntPhoneEl.textContent = String(phoneCount);
   cntSocialEl.textContent = String(socialCount);
 
+  btnAppend.disabled = listBusy || (isPro && (!listLoaded || !pageLeads.length));
+  btnClear.disabled = listBusy;
   if (isPro) {
     btnAppend.classList.remove('pro-locked');
     appendLabel.textContent = `${t.appendBtn} (${savedLeads.length})`;
@@ -181,7 +210,7 @@ function updateUIState() {
     btnClear.classList.remove('visible');
   }
 
-  const filtered = getFilteredLeads();
+  const filtered = getFilteredLeads(pool);
   const totalFiltered = filtered.length;
 
   if (totalFiltered === 0) {
@@ -222,8 +251,13 @@ function syncPanels() {
   btnHelp.classList.toggle('active', helpOpen);
   proPanel.classList.toggle('visible', proOpen);
   btnPro.classList.toggle('active', proOpen);
+  btnHelp.setAttribute('aria-expanded', String(helpOpen));
+  btnPro.setAttribute('aria-expanded', String(proOpen));
+  limitBannerEl.setAttribute('aria-expanded', String(proOpen));
 }
+
 syncPanels();
+updateLicenseState();
 
 filterBtns.forEach(btn => {
   btn.addEventListener('click', () => {
@@ -253,7 +287,25 @@ limitBannerEl.addEventListener('click', () => {
   proInput.focus();
 });
 
-btnAppend.addEventListener('click', async () => {
+async function updateSavedLeads(clear) {
+  if (!isPro || !listLoaded || listBusy) return;
+  const next = clear ? [] : mergeUniqueLeads(savedLeads, pageLeads);
+  listBusy = true;
+  actionStatus.textContent = '';
+  updateUIState();
+  try {
+    if (clear) await chrome.storage.local.remove('lead_extractor_saved');
+    else await chrome.storage.local.set({ lead_extractor_saved: next });
+    savedLeads = next;
+  } catch (_) {
+    actionStatus.textContent = t.listError;
+  } finally {
+    listBusy = false;
+    updateUIState();
+  }
+}
+
+btnAppend.addEventListener('click', () => {
   if (!isPro) {
     proOpen = true;
     helpOpen = false;
@@ -261,83 +313,72 @@ btnAppend.addEventListener('click', async () => {
     proInput.focus();
     return;
   }
-  if (!pageLeads.length) return;
-  savedLeads = mergeUniqueLeads(savedLeads, pageLeads);
-  try {
-    await chrome.storage.local.set({ lead_extractor_saved: savedLeads });
-  } catch (_) {}
-  updateUIState();
+  if (pageLeads.length) updateSavedLeads(false);
 });
 
-btnClear.addEventListener('click', async () => {
-  savedLeads = [];
-  try {
-    await chrome.storage.local.remove('lead_extractor_saved');
-  } catch (_) {}
-  updateUIState();
-});
+btnClear.addEventListener('click', () => updateSavedLeads(true));
 
-async function verifyLicenseKey(key, isRevalidation = false) {
-  const cleanKey = key.trim().toUpperCase();
+async function verifyLicenseKey(key) {
+  const cleanKey = key.trim();
   if (!cleanKey) return false;
 
-  if (MASTER_DEV_KEYS.includes(cleanKey)) {
-    return true;
+  if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase())) {
+    return (await chrome.management?.getSelf())?.installType === 'development';
   }
 
-  if (GUMROAD_PRODUCT_ID) {
-    try {
-      const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          product_id: GUMROAD_PRODUCT_ID,
-          license_key: cleanKey,
-          increment_uses_count: isRevalidation ? 'false' : 'true',
-        }),
-      });
-      const json = await resp.json();
-      return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
-    } catch (_) {
-      // Fallback to format check only when offline or blocked by firewall
-    }
-  }
-
-  return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
+  const response = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+    method: 'POST',
+    signal: AbortSignal.timeout(10000),
+    body: new URLSearchParams({
+      product_id: GUMROAD_PRODUCT_ID,
+      license_key: cleanKey,
+      increment_uses_count: 'true',
+    }),
+  });
+  if (response.status === 429 || response.status >= 500) throw new Error('License service unavailable');
+  if (!response.ok) return false;
+  const { success, purchase } = await response.json();
+  return success === true && !!purchase && typeof purchase === 'object' &&
+    !Array.isArray(purchase) && !purchase.refunded && !purchase.chargebacked;
 }
 
-async function handleVerify() {
+proForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (isPro || btnVerify.disabled) return;
   btnVerify.disabled = true;
   try {
     const ok = await verifyLicenseKey(proInput.value);
     if (ok) {
+      await chrome.storage.local.set({ lead_extractor_pro: true });
       isPro = true;
-      localStorage.setItem('lead_extractor_pro', '1');
-      try {
-        await chrome.storage.local.set({ lead_extractor_pro: true });
-      } catch (_) {}
       proInput.value = '';
+      if (proForm.contains(document.activeElement)) btnPro.focus();
+      updateLicenseState();
       updateUIState();
     } else {
       proStatus.textContent = t.invalidKey;
       proStatus.style.color = '#ef4444';
     }
+  } catch (_) {
+    proStatus.textContent = t.verifyError;
+    proStatus.style.color = '#ef4444';
   } finally {
     btnVerify.disabled = false;
   }
-}
-
-btnVerify.addEventListener('click', handleVerify);
-proInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') handleVerify();
 });
+
+function safeExportCell(cell) {
+  const text = String(cell ?? '');
+  const leading = text.match(/^[\s\p{Cc}\p{Cf}]*/u)[0];
+  return /[\t\r\n]/.test(leading) || /^[=+\-@＝＋－＠]/.test(text.slice(leading.length)) ? `'${text}` : text;
+}
 
 function toCsv(rows) {
   return rows
     .map(row =>
       row
         .map(cell => {
-          const str = String(cell ?? '').replace(/"/g, '""');
+          const str = safeExportCell(cell).replace(/"/g, '""');
           return /[",\n\r]/.test(str) ? `"${str}"` : str;
         })
         .join(',')
@@ -347,39 +388,43 @@ function toCsv(rows) {
 
 function toTsv(rows) {
   return rows
-    .map(row => row.map(cell => String(cell ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t'))
+    .map(row => row.map(cell => {
+      const text = safeExportCell(cell).replace(/[\t\r\n\u0085\u2028\u2029]+/g, ' ');
+      return text.trimStart().startsWith('"') ? `'${text}` : text;
+    }).join('\t'))
     .join('\n');
+}
+
+function validLeadRows(rows) {
+  return Array.isArray(rows) ? rows.filter(row =>
+    Array.isArray(row) && row.length === CSV_HEADER.length && row.every(cell => typeof cell === 'string')) : [];
 }
 
 async function loadSavedStateAndScan() {
   try {
     const store = await chrome.storage.local.get(['lead_extractor_saved', 'lead_extractor_pro']);
-    if (store?.lead_extractor_pro && !isPro) {
-      isPro = true;
-      localStorage.setItem('lead_extractor_pro', '1');
-    }
-    if (Array.isArray(store?.lead_extractor_saved)) {
-      savedLeads = store.lead_extractor_saved;
-    }
-  } catch (_) {}
+    if (store.lead_extractor_pro === true) isPro = true;
+    savedLeads = validLeadRows(store.lead_extractor_saved);
+    listLoaded = true;
+  } catch (_) {
+    actionStatus.textContent = t.listError;
+  }
+  updateLicenseState();
+  btnVerify.disabled = false;
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id) {
-      updateUIState();
-      return;
+    if (Number.isInteger(tab?.id)) {
+      const [injection] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['lead-engine.js'],
+      });
+      pageLeads = validLeadRows(injection?.result?.leads);
     }
-
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      files: ['lead-engine.js'],
-    });
-
-    const data = results?.[0]?.result;
-    pageLeads = Array.isArray(data?.leads) ? data.leads : [];
-    updateUIState();
   } catch (_) {
-    pageLeads = [];
+    // Protected browser tabs cannot be scanned; saved contacts remain available.
+  } finally {
+    listBusy = false;
     updateUIState();
   }
 }
@@ -398,17 +443,24 @@ btnCsv.addEventListener('click', () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 btnCopy.addEventListener('click', async () => {
   const rowsToExport = getExportRows();
   if (rowsToExport.length <= 1) return;
-  await navigator.clipboard.writeText(toTsv(rowsToExport));
+  actionStatus.textContent = '';
+  try {
+    await navigator.clipboard.writeText(toTsv(rowsToExport));
+  } catch (_) {
+    actionStatus.textContent = t.copyError;
+    return;
+  }
+  clearTimeout(copyTimer);
   copyIcon.innerHTML = CHECK_SVG;
   copyIcon.style.stroke = '#10b981';
 
-  setTimeout(() => {
+  copyTimer = setTimeout(() => {
     copyIcon.innerHTML = COPY_SVG;
     copyIcon.style.stroke = 'currentColor';
   }, 1200);
