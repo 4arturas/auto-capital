@@ -10,6 +10,12 @@ echo "Sekmingai sukurtas: $(pwd)/property-exporter.zip"
 
 ---
 
+## Local checks and release notes
+
+- Run `node tests/e2e/property-exporter.test.cjs` from the repository root with Playwright and Microsoft Edge installed. The tests use local fixtures and do not contact listing sites or Gumroad.
+- Each scan extracts up to 500 listings. PRO removes the 15-row export limit and can combine scans across pages.
+- Checkout stays hidden until `GUMROAD_PRODUCT_ID` is set in `popup.js`. The development keys work only before Gumroad is configured. A configured build requires a successful Gumroad verification for a new activation; it never accepts keys by format alone. Previously verified activations are stored locally for the configured product.
+
 ## 1. `manifest.json` Description (`<= 132` chars - 104 chars)
 
 ```text

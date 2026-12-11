@@ -3,6 +3,7 @@ const FREE_PROPERTY_LIMIT = 15;
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/property-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = '';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
+const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || true;
 
 const CSV_HEADER = ['Status', 'Address / Title', 'Price', 'Beds', 'Baths', 'Area', 'Price / Unit', 'Listing URL'];
 
@@ -23,6 +24,10 @@ const I18N = {
     freeLimit: 'Free limit: 15 listings / export',
     proActive: '✓ PRO Unlocked (Unlimited + Comps List)',
     invalidKey: 'Invalid license key',
+    verifyError: 'Could not verify or save the license. Try again.',
+    saveError: 'Could not update saved comps.',
+    loadError: 'Could not load saved comps. Reopen Property Exporter.',
+    copyError: 'Could not copy. Download CSV instead.',
     buyBtn: '🔓 Unlock Unlimited — €9.99',
   },
   lt: {
@@ -36,6 +41,10 @@ const I18N = {
     freeLimit: 'Nemokamai: iki 15 skelbimų',
     proActive: '✓ PRO aktyvuotas (Neribota + Sąrašas)',
     invalidKey: 'Neteisingas licencijos raktas',
+    verifyError: 'Nepavyko patikrinti arba išsaugoti licencijos. Bandykite dar kartą.',
+    saveError: 'Nepavyko atnaujinti išsaugoto sąrašo.',
+    loadError: 'Nepavyko įkelti sąrašo. Iš naujo atidarykite įskiepį.',
+    copyError: 'Nepavyko nukopijuoti. Atsisiųskite CSV.',
     buyBtn: '🔓 Atrakinti neribotai — €9.99',
   },
   de: {
@@ -49,6 +58,10 @@ const I18N = {
     freeLimit: 'Gratis-Limit: 15 Inserate',
     proActive: '✓ PRO Aktiviert (Unbegrenzt)',
     invalidKey: 'Ungültiger Lizenzschlüssel',
+    verifyError: 'Lizenz konnte nicht geprüft oder gespeichert werden. Erneut versuchen.',
+    saveError: 'Gespeicherte Liste konnte nicht aktualisiert werden.',
+    loadError: 'Liste konnte nicht geladen werden. Erweiterung erneut öffnen.',
+    copyError: 'Kopieren fehlgeschlagen. Stattdessen CSV herunterladen.',
     buyBtn: '🔓 Unbegrenzt freischalten — €9.99',
   },
   es: {
@@ -62,6 +75,10 @@ const I18N = {
     freeLimit: 'Límite gratis: 15 anuncios',
     proActive: '✓ PRO Activado (Ilimitado)',
     invalidKey: 'Clave no válida',
+    verifyError: 'No se pudo verificar o guardar la licencia. Inténtalo de nuevo.',
+    saveError: 'No se pudo actualizar la lista guardada.',
+    loadError: 'No se pudo cargar la lista. Vuelve a abrir la extensión.',
+    copyError: 'No se pudo copiar. Descarga el CSV.',
     buyBtn: '🔓 Desbloquear ilimitado — €9.99',
   },
   fr: {
@@ -75,6 +92,10 @@ const I18N = {
     freeLimit: 'Limite gratuite : 15 annonces',
     proActive: '✓ PRO Activé (Illimité)',
     invalidKey: 'Clé invalide',
+    verifyError: 'Impossible de vérifier ou d’enregistrer la licence. Réessayez.',
+    saveError: 'Impossible de mettre à jour la liste enregistrée.',
+    loadError: 'Impossible de charger la liste. Rouvrez l’extension.',
+    copyError: 'Copie impossible. Téléchargez le CSV à la place.',
     buyBtn: '🔓 Débloquer illimité — €9.99',
   },
   pl: {
@@ -88,6 +109,10 @@ const I18N = {
     freeLimit: 'Limit darmowy: 15 ogłoszeń',
     proActive: '✓ PRO Aktywne (Bez limitu)',
     invalidKey: 'Nieprawidłowy klucz',
+    verifyError: 'Nie udało się zweryfikować lub zapisać licencji. Spróbuj ponownie.',
+    saveError: 'Nie udało się zaktualizować zapisanej listy.',
+    loadError: 'Nie udało się wczytać listy. Otwórz ponownie rozszerzenie.',
+    copyError: 'Nie udało się skopiować. Zamiast tego pobierz CSV.',
     buyBtn: '🔓 Odblokuj bez limitu — €9.99',
   },
 };
@@ -122,6 +147,7 @@ const btnBuy = document.getElementById('btn-buy');
 const proStatus = document.getElementById('pro-status');
 const helpPanel = document.getElementById('help-panel');
 const copyIcon = document.getElementById('copy-icon');
+const actionStatus = document.getElementById('action-status');
 
 filterAllBtn.textContent = t.all;
 document.getElementById('help-props').textContent = t.propsDesc;
@@ -132,17 +158,20 @@ document.getElementById('help-append').textContent = t.appendDesc;
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
-let isPro = localStorage.getItem('property_exporter_pro') === '1';
+let isPro = false;
 let helpOpen = localStorage.getItem('property_exporter_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
 let pageListings = [];
 let savedListings = [];
+let ready = false;
+let storageReady = false;
+let savingComps = false;
 
 function mergeUniqueListings(listA, listB) {
   const map = new Map();
   for (const row of [...listA, ...listB]) {
-    const key = `${String(row[1] || '').toLowerCase()}::${String(row[2] || '').toLowerCase()}::${String(row[7] || '').split('?')[0].toLowerCase()}`;
+    const key = JSON.stringify([row[0], row[1].toLowerCase(), row[2].toLowerCase(), row[7]]);
     if (!map.has(key)) map.set(key, row);
   }
   return Array.from(map.values());
@@ -155,15 +184,15 @@ function getSourcePool() {
   return pageListings;
 }
 
-function getFilteredListings() {
-  const pool = getSourcePool();
+function getFilteredListings(pool = getSourcePool()) {
   if (activeFilter === 'all') return pool;
   return pool.filter(r => r[0] === activeFilter);
 }
 
 function updateUIState() {
+  if (!ready) return;
   proPill.classList.toggle('visible', isPro);
-  btnBuy.style.display = isPro ? 'none' : 'flex';
+  btnBuy.style.display = !isPro && GUMROAD_PRODUCT_ID ? 'flex' : 'none';
   proStatus.textContent = isPro ? t.proActive : t.freeLimit;
   proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
 
@@ -171,6 +200,8 @@ function updateUIState() {
   cntSaleEl.textContent = String(pool.filter(r => r[0] === 'Sale').length);
   cntRentEl.textContent = String(pool.filter(r => r[0] === 'Rent').length);
   cntSoldEl.textContent = String(pool.filter(r => r[0] === 'Sold').length);
+  btnAppend.disabled = isPro && (!storageReady || savingComps || !pageListings.length);
+  btnClear.disabled = !storageReady || savingComps;
 
   if (isPro) {
     btnAppend.classList.remove('pro-locked');
@@ -182,7 +213,7 @@ function updateUIState() {
     btnClear.classList.remove('visible');
   }
 
-  const filtered = getFilteredListings();
+  const filtered = getFilteredListings(pool);
   const totalFiltered = filtered.length;
 
   if (totalFiltered === 0) {
@@ -199,7 +230,7 @@ function updateUIState() {
 
   if (!isPro && totalFiltered > FREE_PROPERTY_LIMIT) {
     propCountEl.textContent = String(FREE_PROPERTY_LIMIT);
-    propTotalEl.textContent = `/ ${totalFiltered}`; 
+    propTotalEl.textContent = `/ ${totalFiltered}`;
     const lockedCount = totalFiltered - FREE_PROPERTY_LIMIT;
     limitTextEl.textContent = `🔒 +${lockedCount}`;
     limitBannerEl.classList.add('visible');
@@ -262,67 +293,62 @@ btnAppend.addEventListener('click', async () => {
     proInput.focus();
     return;
   }
-  if (!pageListings.length) return;
-  savedListings = mergeUniqueListings(savedListings, pageListings);
-  try {
-    await chrome.storage.local.set({ property_exporter_saved: savedListings });
-  } catch (_) {}
-  updateUIState();
+  if (pageListings.length) await saveComps(mergeUniqueListings(savedListings, pageListings));
 });
 
-btnClear.addEventListener('click', async () => {
-  savedListings = [];
-  try {
-    await chrome.storage.local.remove('property_exporter_saved');
-  } catch (_) {}
-  updateUIState();
-});
+btnClear.addEventListener('click', () => saveComps([]));
 
-async function verifyLicenseKey(key, isRevalidation = false) {
-  const cleanKey = key.trim().toUpperCase();
+async function saveComps(next) {
+  if (!isPro || !storageReady || savingComps) return;
+  savingComps = true;
+  actionStatus.textContent = '';
+  updateUIState();
+  try {
+    if (next.length) await chrome.storage.local.set({ property_exporter_saved: next });
+    else await chrome.storage.local.remove('property_exporter_saved');
+    savedListings = next;
+  } catch (_) {
+    actionStatus.textContent = t.saveError;
+  } finally {
+    savingComps = false;
+    updateUIState();
+  }
+}
+
+async function verifyLicenseKey(key) {
+  const cleanKey = key.trim();
   if (!cleanKey) return false;
+  if (!GUMROAD_PRODUCT_ID) return MASTER_DEV_KEYS.includes(cleanKey.toUpperCase());
 
-  if (MASTER_DEV_KEYS.includes(cleanKey)) {
-    return true;
-  }
-
-  if (GUMROAD_PRODUCT_ID) {
-    try {
-      const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          product_id: GUMROAD_PRODUCT_ID,
-          license_key: cleanKey,
-          increment_uses_count: isRevalidation ? 'false' : 'true',
-        }),
-      });
-      const json = await resp.json();
-      return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
-    } catch (_) {
-      // Fallback to format check only when offline or blocked by firewall
-    }
-  }
-
-  return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
+  const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ product_id: GUMROAD_PRODUCT_ID, license_key: cleanKey, increment_uses_count: 'true' }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (resp.status >= 500 || resp.status === 429) throw new Error('License service unavailable');
+  const json = await resp.json();
+  const { success, purchase } = json;
+  return resp.ok && success === true && Boolean(purchase && !purchase.refunded && !purchase.chargebacked);
 }
 
 async function handleVerify() {
+  if (!ready || isPro || btnVerify.disabled) return;
   btnVerify.disabled = true;
   try {
     const ok = await verifyLicenseKey(proInput.value);
     if (ok) {
+      await chrome.storage.local.set({ property_exporter_pro: LICENSE_SCOPE });
       isPro = true;
-      localStorage.setItem('property_exporter_pro', '1');
-      try {
-        await chrome.storage.local.set({ property_exporter_pro: true });
-      } catch (_) {}
       proInput.value = '';
       updateUIState();
     } else {
       proStatus.textContent = t.invalidKey;
       proStatus.style.color = '#ef4444';
     }
+  } catch (_) {
+    proStatus.textContent = t.verifyError;
+    proStatus.style.color = '#ef4444';
   } finally {
     btnVerify.disabled = false;
   }
@@ -374,21 +400,19 @@ function toTsv(rows) {
 async function loadSavedStateAndScan() {
   try {
     const store = await chrome.storage.local.get(['property_exporter_saved', 'property_exporter_pro']);
-    if (store?.property_exporter_pro && !isPro) {
-      isPro = true;
-      localStorage.setItem('property_exporter_pro', '1');
-    }
+    isPro = store?.property_exporter_pro === LICENSE_SCOPE;
     if (Array.isArray(store?.property_exporter_saved)) {
-      savedListings = store.property_exporter_saved;
+      savedListings = store.property_exporter_saved.filter(row =>
+        Array.isArray(row) && row.length === CSV_HEADER.length && row.every(cell => typeof cell === 'string'));
     }
-  } catch (_) {}
+    storageReady = true;
+  } catch (_) {
+    actionStatus.textContent = t.loadError;
+  }
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id) {
-      updateUIState();
-      return;
-    }
+    if (!tab?.id) return;
 
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -397,9 +421,11 @@ async function loadSavedStateAndScan() {
 
     const data = results?.[0]?.result;
     pageListings = Array.isArray(data?.listings) ? data.listings : [];
-    updateUIState();
   } catch (_) {
+    // Protected browser tabs cannot be scanned.
     pageListings = [];
+  } finally {
+    ready = true;
     updateUIState();
   }
 }
@@ -424,7 +450,13 @@ btnCsv.addEventListener('click', () => {
 btnCopy.addEventListener('click', async () => {
   const rowsToExport = getExportRows();
   if (rowsToExport.length <= 1) return;
-  await navigator.clipboard.writeText(toTsv(rowsToExport));
+  try {
+    await navigator.clipboard.writeText(toTsv(rowsToExport));
+  } catch (_) {
+    actionStatus.textContent = t.copyError;
+    return;
+  }
+  if (actionStatus.textContent === t.copyError) actionStatus.textContent = '';
   copyIcon.innerHTML = CHECK_SVG;
   copyIcon.style.stroke = '#10b981';
 
