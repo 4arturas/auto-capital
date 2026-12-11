@@ -10,7 +10,11 @@ let engine;
 
 before(async () => {
   engine = await fs.readFile(path.join(extension, 'scraper-engine.js'), 'utf8');
-  browser = await chromium.launch({ channel: 'msedge' });
+  try {
+    browser = await chromium.launch({ channel: 'msedge' });
+  } catch {
+    browser = await chromium.launch({ channel: 'chromium' });
+  }
 });
 after(async () => browser?.close());
 

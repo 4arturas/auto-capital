@@ -11,7 +11,11 @@ let engine;
 
 before(async () => {
   engine = await fs.readFile(path.join(extension, 'property-engine.js'), 'utf8');
-  browser = await chromium.launch({ channel: 'msedge' });
+  try {
+    browser = await chromium.launch({ channel: 'msedge' });
+  } catch {
+    browser = await chromium.launch({ channel: 'chromium' });
+  }
 });
 after(async () => browser?.close());
 
@@ -38,11 +42,11 @@ async function openPopup(page, listings, { saved = [], pro = false, productId } 
   await page.route(`${base}/popup.html`, route => route.fulfill({ path: path.join(extension, 'popup.html') }));
   await page.route(`${base}/popup.js`, async route => {
     const file = path.join(extension, 'popup.js');
-    if (!productId) return route.fulfill({ path: file });
+    if (productId === undefined) return route.fulfill({ path: file });
     const script = await fs.readFile(file, 'utf8');
     return route.fulfill({
       contentType: 'application/javascript',
-      body: script.replace("const GUMROAD_PRODUCT_ID = '';", `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
+      body: script.replace(/const GUMROAD_PRODUCT_ID = '[^']*';/, `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
     });
   });
   await page.addInitScript(({ listings, saved, pro }) => {
@@ -136,7 +140,7 @@ test('prefers the detail link and preserves case-sensitive paths and query IDs',
     ['10 Oak Avenue', `${base}/search/listing/Flat?id=2`],
     ['10 Oak Avenue', `${base}/search/listing/flat?id=2`],
   ]);
-  await openPopup(page, listings, { saved: [listings[0]], pro: true });
+  await openPopup(page, listings, { saved: [listings[0]], pro: true, productId: '' });
   assert.equal(await page.locator('#prop-count').textContent(), '3');
 });
 
@@ -179,7 +183,7 @@ test('uses the hydrated status and currency rather than defaulting to sale and d
 
 test('does not offer checkout before a Gumroad product is configured', async t => {
   const page = await fixture(t);
-  await openPopup(page, []);
+  await openPopup(page, [], { productId: '' });
   await page.locator('#btn-pro').click();
   assert(await page.locator('#pro-input').isVisible());
   assert(!(await page.locator('#btn-buy').isVisible()));
@@ -233,7 +237,7 @@ test('keeps the previous saved count when a comps write fails', async t => {
     ['Sale', '10 Oak Avenue', '$120,000', '2', '1', '1200 sqft', '$100/sqft', `${base}/listing/1`],
     ['Rent', '20 Oak Avenue', '$1,200 /mo', '1', '1', '800 sqft', '$1.50/sqft', `${base}/listing/2`],
   ];
-  await openPopup(page, rows, { saved: rows.slice(0, 1), pro: true });
+  await openPopup(page, rows, { saved: rows.slice(0, 1), pro: true, productId: '' });
   const append = page.locator('#btn-append');
   const clear = page.locator('#btn-clear');
   const error = page.getByRole('status').filter({ hasText: 'Could not update saved comps' });

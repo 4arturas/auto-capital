@@ -11,7 +11,11 @@ let engine;
 
 before(async () => {
   engine = await fs.readFile(path.join(extension, 'review-engine.js'), 'utf8');
-  browser = await chromium.launch({ channel: 'msedge' });
+  try {
+    browser = await chromium.launch({ channel: 'msedge' });
+  } catch {
+    browser = await chromium.launch({ channel: 'chromium' });
+  }
 });
 after(async () => browser?.close());
 
@@ -35,11 +39,11 @@ async function popup(page, reviews, { saved = [], pro = false, productId } = {})
   await page.route(`${base}/popup.html`, route => route.fulfill({ path: path.join(extension, 'popup.html') }));
   await page.route(`${base}/popup.js`, async route => {
     const file = path.join(extension, 'popup.js');
-    if (!productId) return route.fulfill({ path: file });
+    if (productId === undefined) return route.fulfill({ path: file });
     const script = await fs.readFile(file, 'utf8');
     return route.fulfill({
       contentType: 'application/javascript',
-      body: script.replace("const GUMROAD_PRODUCT_ID = '';", `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
+      body: script.replace(/const GUMROAD_PRODUCT_ID = '[^']*';/, `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
     });
   });
   await page.addInitScript(({ reviews, saved, pro }) => {
@@ -126,7 +130,7 @@ test('keeps different reviews with a shared long prefix and merges repeats acros
   const third = first.replace('2026-04-01', '2026-05-01');
   const saved = await scan(page, `<h1>Kettle</h1>${first}`, '/reviews-1');
   const current = await scan(page, `<h1>Kettle</h1>${first}${second}${third}`, '/reviews-2');
-  await popup(page, current, { saved, pro: 'development' });
+  await popup(page, current, { saved, pro: 'development', productId: '' });
   const exported = await exportReviews(page);
   assert.deepEqual(exported.map(row => [row[2], row[4]]), [
     [`${prefix}Worth buying.`, '2026-04-01'],
@@ -137,7 +141,7 @@ test('keeps different reviews with a shared long prefix and merges repeats acros
 
 test('does not offer payment for an unconfigured product or treat the key format as activation', async t => {
   const page = await fixture(t);
-  await popup(page, []);
+  await popup(page, [], { productId: '' });
   await page.click('#btn-pro');
   const buyVisible = await page.locator('#btn-buy').isVisible();
   await page.fill('#pro-input', '00000000-0000-0000-0000');
@@ -183,7 +187,7 @@ test('does not show unsaved reviews as saved or discard a list when storage fail
     <article class="review-card" data-rating="4"><p>Previously saved review.</p></article>
     <article class="review-card" data-rating="5"><p>Review saved on this page.</p></article>
   `);
-  await popup(page, rows.slice(1), { saved: rows.slice(0, 1), pro: 'development' });
+  await popup(page, rows.slice(1), { saved: rows.slice(0, 1), pro: 'development', productId: '' });
   await page.evaluate(() => { window.rejectStorage = true; });
   await page.click('#btn-append');
   assert.match(await page.locator('#append-label').innerText(), /\(1\)$/);

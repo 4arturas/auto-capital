@@ -10,7 +10,11 @@ const licenseUrl = 'https://api.gumroad.com/v2/licenses/verify';
 let browser;
 
 before(async () => {
-  browser = await chromium.launch({ channel: 'msedge' });
+  try {
+    browser = await chromium.launch({ channel: 'msedge' });
+  } catch {
+    browser = await chromium.launch({ channel: 'chromium' });
+  }
 });
 after(async () => browser?.close());
 
@@ -33,11 +37,11 @@ async function popup(page, rows, { pro, productId } = {}) {
   await page.route(`${base}/popup.html`, route => route.fulfill({ path: path.join(extension, 'popup.html') }));
   await page.route(`${base}/popup.js`, async route => {
     const file = path.join(extension, 'popup.js');
-    if (!productId) return route.fulfill({ path: file });
+    if (productId === undefined) return route.fulfill({ path: file });
     const script = await fs.readFile(file, 'utf8');
     return route.fulfill({
       contentType: 'application/javascript',
-      body: script.replace("const GUMROAD_PRODUCT_ID = '';", `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
+      body: script.replace(/const GUMROAD_PRODUCT_ID = '[^']*';/, `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
     });
   });
   await page.addInitScript(({ rows, pro }) => {
@@ -65,7 +69,7 @@ async function verify(page, key) {
 
 test('limits free export and hides payment while the product is not configured', async t => {
   const page = await fixture(t);
-  await popup(page, items(20));
+  await popup(page, items(20), { productId: '' });
   assert.equal(await page.locator('#item-count').innerText(), '15');
   assert.equal(await page.locator('#item-total').innerText(), '/ 20');
   await page.click('#btn-pro');

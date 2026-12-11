@@ -16,6 +16,23 @@ echo "Sekmingai sukurtas: $(pwd)/property-exporter.zip"
 - Each scan extracts up to 500 listings. PRO removes the 15-row export limit and can combine scans across pages.
 - Checkout stays hidden until `GUMROAD_PRODUCT_ID` is set in `popup.js`. The development keys work only before Gumroad is configured. A configured build requires a successful Gumroad verification for a new activation; it never accepts keys by format alone. Previously verified activations are stored locally for the configured product.
 
+---
+
+## 0. Publikavimo būsena ir ID (2026-12)
+
+| Kanalas | Reikšmė |
+|---|---|
+| **Chrome Web Store ID** | `kkmcmbbfgppkfnjhaejdammfagijfdog` |
+| **Chrome Web Store būsena** | `Draft` — listing (aprašymas, kategorija, 6 kalbos, 5 paveikslai) ir privacy forma užpildyti; `Submit for review` blokuoja 3 plėtinių limitas |
+| **Edge Product ID (Partner Center)** | `4b0f7c37-0c84-4bcb-9f35-32a3be8cfb71` |
+| **Edge Store ID / CRX ID** | `0RDCKF2SS9LM` / `aoomejnmlpkhgdmlpejlngdbnlkconog` |
+| **Edge būsena** | `In review` (versija `1.0.0`) |
+| **Gumroad permalink** | `property-exporter-pro` |
+| **Gumroad internal product ID** | `I1j5QviaVHPxCXEbuA0kqw==` (įrašytas į `popup.js`) |
+| **Privacy Policy Gist** | `https://gist.github.com/4arturas/943d87a52c2c349cbc2b89a4b3f8b8be` |
+
+---
+
 ## 1. `manifest.json` Description (`<= 132` chars - 104 chars)
 
 ```text

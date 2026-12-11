@@ -16,6 +16,21 @@ node --test tests/e2e/catalog-exporter.test.cjs
 
 ---
 
+## 0. Publikavimo būsena ir ID (2026-12)
+
+| Kanalas | Reikšmė |
+|---|---|
+| **Chrome Web Store ID** | `anmljpcfflphldcbjclohajmmpgbiimm` |
+| **Chrome Web Store būsena** | `Pending review` (versija `1.0.0`, pateikta 2026-12-11) |
+| **Edge Product ID (Partner Center)** | `56a939d6-8462-4c87-b200-439397bacb17` |
+| **Edge Store ID / CRX ID** | `0RDCKD93Z0WN` / `jheniolgmdfhlopjojihmnamonameaib` |
+| **Edge būsena** | `In review` (versija `1.0.0`) |
+| **Gumroad permalink** | `catalog-exporter-pro` |
+| **Gumroad internal product ID** | `d4TaZvW7ywyhpoOoCJ-rJg==` (įrašytas į `popup.js`) |
+| **Privacy Policy Gist** | `https://gist.github.com/4arturas/dd28ff0063282594af857beedbb3ecad` |
+
+---
+
 ## 1. `manifest.json` Description (`<= 132` chars - 108 chars)
 
 ```text

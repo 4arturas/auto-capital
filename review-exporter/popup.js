@@ -1,7 +1,7 @@
 const FREE_REVIEW_LIMIT = 15;
 // Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see OPENCODE_TASK.md)
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/review-exporter-pro?wanted=true';
-const GUMROAD_PRODUCT_ID = '';
+const GUMROAD_PRODUCT_ID = 'P0doLp32ffr9BLihwozizw==';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
 const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || 'development';
 

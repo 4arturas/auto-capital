@@ -23,6 +23,22 @@ The Paid filter includes only Paid or Delivered orders. Partial payments are Pen
 
 Monetary columns share the order currency. Components explicitly denominated in another currency are left blank, not converted. Set the internal `GUMROAD_PRODUCT_ID` before release to enable checkout and Gumroad license validation.
 
+---
+
+## 0. Publikavimo būsena ir ID (2026-12)
+
+| Kanalas | Reikšmė |
+|---|---|
+| **Chrome Web Store ID** | *(laukia prisijungimo prie CWS DevConsole)* |
+| **Edge Product ID (Partner Center)** | `de81ceee-4da8-482f-8477-b13c2d2f91fe` |
+| **Edge Store ID / CRX ID** | `0RDCKBVVQJ01` / `geomfndbkgkefapbfohbfbjblohcjkpa` |
+| **Edge būsena** | `In review` (versija `1.0.0`) |
+| **Gumroad permalink** | `order-exporter-pro` |
+| **Gumroad internal product ID** | `7CFbGQB_lHEadDKx9zBZyQ==` (įrašytas į `popup.js`) |
+| **Privacy Policy Gist** | `https://gist.github.com/4arturas/372a9dbfdaca4aca3bcfd0165bd0386a` |
+
+---
+
 ## 1. `manifest.json` Description (`<= 132` chars - 117 chars)
 
 ```text

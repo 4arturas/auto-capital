@@ -186,6 +186,19 @@ async function verifyProductionManifestActivation() {
         }
       }
     }
+    if (!prodExtId) {
+      const extPage = await ctx.newPage();
+      await extPage.goto('chrome://extensions');
+      await extPage.waitForTimeout(2500);
+      prodExtId = await extPage.evaluate(() => {
+        const mgr = document.querySelector('extensions-manager');
+        const list = mgr?.shadowRoot?.querySelector('extensions-item-list');
+        const items = list?.shadowRoot?.querySelectorAll('extensions-item') || [];
+        return Array.from(items)
+          .find(i => (i.shadowRoot?.querySelector('#name')?.textContent || '').includes('Lead Extractor'))?.id || '';
+      });
+      await extPage.close();
+    }
     must(Boolean(prodExtId), 'G2 unpacked production extension loaded cleanly', prodExtId);
     const p = await ctx.newPage();
     await p.goto(`chrome-extension://${prodExtId}/popup.html`);
@@ -428,6 +441,7 @@ async function main() {
     });
 
     // ---------- G: Unmodified production manifest.json activation ----------
+    // Runs after runSuite closes the staging context (single Chromium instance).
     await verifyProductionManifestActivation();
   } finally {
     server.close();

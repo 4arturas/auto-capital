@@ -8,6 +8,22 @@ powershell.exe -NoProfile -Command "Compress-Archive -Path manifest.json,popup.h
 echo "✅ Sėkmingai sukurtas: $(pwd)/easy-scraper.zip"
 ```
 
+---
+
+## 0. Publikavimo būsena ir ID (2026-12)
+
+| Kanalas | Reikšmė |
+|---|---|
+| **Chrome Web Store ID** | `oejpnpkomjknngkoppafigbbnkhiclah` |
+| **Edge Product ID (Partner Center)** | `113c6a7b-1968-4d32-8b1a-64e3e7203862` |
+| **Edge Store ID / CRX ID** | `0RDCKF5GM20F` / `hdilpjcejfdghgdnlpaknefhgfmikdpk` |
+| **Edge būsena** | `v1.1.0 Live` / `UPDATE v1.1.1 In review` (2026-12-11) |
+| **Gumroad permalink** | `unptmq` |
+| **Gumroad internal product ID** | `oonvDqnDc_DQeaC7upUTBw==` (įrašytas į `popup.js`) |
+| **Privacy Policy Gist** | `https://gist.github.com/4arturas/cff4b3bd941edb11fdb123b51dd20b01` |
+
+---
+
 ## Manifest description
 
 Extract tables, search results, and lists to CSV with one click.

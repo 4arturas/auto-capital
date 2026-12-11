@@ -34,7 +34,7 @@ The scan ignores hidden contact data and code samples. CSV and clipboard exports
 | **Chrome Web Store būsena** | `Pending review` (pateikta 2026-12-09, auto-publish įjungtas) |
 | **Edge Product ID (Partner Center)** | `c557144c-7b24-4cd8-aa81-02bb0811c3cc` |
 | **Edge Store ID / CRX ID** | `0RDCKF0HBH09` / `ahdcbggnondfjpogamnnhmhbmimhcflf` |
-| **Edge būsena** | `In review` (pateikta 2026-12-09, versija 1.0.0) |
+| **Edge būsena** | `v1.0.0 Live` / `UPDATE v1.0.1 In review` (pateikta 2026-12-11) |
 | **Gumroad permalink** | `lead-extractor-pro` |
 | **Gumroad internal product ID** | `v6GdedvLfG2IGyvfyx43NQ==` (įrašytas į `popup.js`) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/0c42f3c0fb4ba728bbb128e9df60e8d9` |

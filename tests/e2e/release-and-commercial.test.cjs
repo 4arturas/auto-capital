@@ -13,7 +13,11 @@ let safeMod;
 
 before(async () => {
   safeMod = await import(pathToFileURL(path.join(__dirname, 'safe-commercial-test.mjs')).href);
-  browser = await chromium.launch({ channel: 'msedge' });
+  try {
+    browser = await chromium.launch({ channel: 'msedge' });
+  } catch {
+    browser = await chromium.launch({ channel: 'chromium' });
+  }
 });
 after(async () => browser?.close());
 
@@ -27,7 +31,7 @@ test('allows PRO-2026 only in unpacked development installType after GUMROAD_PRO
   );
   await context.route(`${base}/popup.html`, route => route.fulfill({ path: path.join(extDir, 'popup.html') }));
   const popupJs = fs.readFileSync(path.join(extDir, 'popup.js'), 'utf8')
-    .replace("const GUMROAD_PRODUCT_ID = '';", "const GUMROAD_PRODUCT_ID = 'configured-prod-id==';");
+    .replace(/const GUMROAD_PRODUCT_ID = '[^']*';/, "const GUMROAD_PRODUCT_ID = 'configured-prod-id==';");
   await context.route(`${base}/popup.js`, route => route.fulfill({
     contentType: 'application/javascript',
     body: popupJs,

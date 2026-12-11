@@ -11,7 +11,11 @@ let engine;
 
 before(async () => {
   engine = await fs.readFile(path.join(extension, 'order-engine.js'), 'utf8');
-  browser = await chromium.launch({ channel: 'msedge' });
+  try {
+    browser = await chromium.launch({ channel: 'msedge' });
+  } catch {
+    browser = await chromium.launch({ channel: 'chromium' });
+  }
 });
 after(async () => browser?.close());
 
@@ -37,11 +41,11 @@ async function openPopup(page, orders, { saved = [], pro = true, productId = '',
   await page.route(`${base}/popup.html`, route => route.fulfill({ path: path.join(extension, 'popup.html') }));
   await page.route(`${base}/popup.js`, async route => {
     const file = path.join(extension, 'popup.js');
-    if (!productId) return route.fulfill({ path: file });
+    if (productId === undefined) return route.fulfill({ path: file });
     const script = await fs.readFile(file, 'utf8');
     return route.fulfill({
       contentType: 'application/javascript',
-      body: script.replace("const GUMROAD_PRODUCT_ID = '';", `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
+      body: script.replace(/const GUMROAD_PRODUCT_ID = '[^']*';/, `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
     });
   });
   await page.addInitScript(({ orders, saved, pro, installType, legacyLocalPro }) => {

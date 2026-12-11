@@ -18,6 +18,22 @@ Set `GUMROAD_PRODUCT_ID` to the product's internal ID before offering PRO purcha
 
 The exporter reads reviews on the current page and accepts ratings on a 1-to-5 scale. PRO users can save reviews across pages; a failed write leaves the previously saved list intact.
 
+---
+
+## 0. Publikavimo būsena ir ID (2026-12)
+
+| Kanalas | Reikšmė |
+|---|---|
+| **Chrome Web Store ID** | *(laukia prisijungimo prie CWS DevConsole)* |
+| **Edge Product ID (Partner Center)** | `7e333806-8077-4cc7-b268-c0233f2e6a76` |
+| **Edge Store ID / CRX ID** | `0RDCK9WMDVTS` / `ahfokfkdepolgampponklecnndljjplm` |
+| **Edge būsena** | `In review` (versija `1.0.0`) |
+| **Gumroad permalink** | `review-exporter-pro` |
+| **Gumroad internal product ID** | `P0doLp32ffr9BLihwozizw==` (įrašytas į `popup.js`) |
+| **Privacy Policy Gist** | `https://gist.github.com/4arturas/8670d5c0932f8f1b08a50baa62505d1e` |
+
+---
+
 ## 1. `manifest.json` Description (`<= 132` chars - 118 chars)
 
 ```text
