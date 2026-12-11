@@ -145,10 +145,25 @@
   }
 
   // --- 3. General repeating list fallback (e-commerce, directories, blogs) ---
+  function pickFullTitle(visibleText, ...attrs) {
+    const visible = cleanText(visibleText);
+    if (/(?:\.\.\.|…)\s*$/.test(visible)) {
+      const stem = visible.replace(/(?:\.\.\.|…)\s*$/, '').trim().toLowerCase();
+      for (const raw of attrs) {
+        const attr = cleanText(raw);
+        if (!/(?:\.\.\.|…)\s*$/.test(attr) &&
+            (stem ? attr.length > stem.length && attr.toLowerCase().startsWith(stem) : attr.length > visible.length)) {
+          return attr;
+        }
+      }
+    }
+    return visible;
+  }
+
   function extractLists() {
     const selectors = ['.product-card', '.item-card', '.result-item', '.search-result',
-      'article', '.card', '.list-item', '.entry', '.post'];
-    const chrome = 'nav, header, footer, aside, [role="navigation"]';
+      'article', '.card', '.list-item', '.entry', '.post', '.quote', '[itemscope][itemtype]'];
+    const chrome = 'nav, header, footer, aside, [role="navigation"], [aria-label*="breadcrumb" i], .breadcrumb, .breadcrumbs, [itemtype*="BreadcrumbList" i], [itemtype*="SiteNavigationElement" i]';
     const eligible = el => !el.closest(chrome) && isVisible(el);
     let best = [];
     function consider(group, minimum) {
@@ -161,7 +176,10 @@
       const groups = new Map();
       for (const el of document.querySelectorAll(selector)) {
         if (!eligible(el)) continue;
-        const parent = el.parentElement;
+        let parent = el.parentElement;
+        if (parent && parent.children.length === 1 && parent.parentElement && eligible(parent)) {
+          parent = parent.parentElement;
+        }
         if (!groups.has(parent)) groups.set(parent, []);
         groups.get(parent).push(el);
       }
@@ -179,16 +197,18 @@
   const pricePattern = new RegExp(String.raw`[$€£]\s*${amountPattern}(?![\d.,]\d|\d)|(?<![\d.,])${amountPattern}\s*[$€£]`);
 
   function extractListRow(container) {
-    const headerEl = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6')).find(isVisible);
+    const headerEl = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6')).find(isVisible) ||
+      Array.from(container.querySelectorAll('[itemprop="name"], [itemprop="headline"], [itemprop="text"], .title, .text, blockquote')).find(isVisible);
     const linkEl = [headerEl?.closest('a[href]'), headerEl?.querySelector('a[href]')].find(el => el && isVisible(el)) ||
       Array.from(container.querySelectorAll('a[href]')).find(isVisible);
-    const title = cleanText(headerEl?.innerText || linkEl?.innerText || (container.matches('li') ? container.innerText : ''));
+    const rawTitle = headerEl?.innerText || linkEl?.innerText || (container.matches('li') ? container.innerText : '');
+    const title = pickFullTitle(rawTitle, linkEl?.getAttribute('title'), headerEl?.getAttribute('title'));
     const link = extractUrl(linkEl);
     if (!title && !link) return null;
 
     const price = cleanText(container.innerText.match(pricePattern)?.[0]);
-    const descEl = Array.from(container.querySelectorAll('p, .description, .details'))
-      .find(el => isVisible(el) && !headerEl?.contains(el));
+    const descEl = Array.from(container.querySelectorAll('p, .description, .details, .author, [itemprop="author"], [itemprop="description"]'))
+      .find(el => isVisible(el) && !headerEl?.contains(el) && !el.contains(headerEl));
     const description = cleanText(descEl?.innerText);
     const details = [price, description !== price ? description : ''].filter(Boolean).join(' | ');
     return [title, link, details];

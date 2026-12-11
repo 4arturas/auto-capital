@@ -16,7 +16,8 @@ From the repository root, with Microsoft Edge installed:
 
 ```powershell
 npm install --prefix .\tests\e2e --no-package-lock
-node --test .\tests\e2e\lead-extractor.test.cjs
+node --test --test-force-exit .\tests\e2e\lead-extractor.test.cjs
+node .\tests\e2e\lead-extractor.e2e.mjs
 ```
 
 The tests use local fixtures and simulated Gumroad responses. A new customer activation requires a successful Gumroad verification; a connection error does not unlock PRO. Existing local activations still work offline. Development keys are accepted only in unpacked developer installations.
@@ -165,7 +166,7 @@ No user, contact, or browsing data is ever sold, tracked, or transferred to thir
   - Instant PRO License Key delivered right after checkout.
   - Unlimited leads per export (removes the 15-lead free limit).
   - Multi-Page Lead List: save and auto-deduplicate contacts across multiple directory or search pages into a single CSV.
-  - Extracts Emails (including [at] and Cloudflare-protected), Phone Numbers, and LinkedIn/Social URLs.
+  - Extracts Emails (including [at] and obfuscated addresses), Phone Numbers, and Professional/Social Profile URLs.
   - Lifetime updates included - pay once, use forever (no monthly subscriptions).
 
   HOW TO ACTIVATE:

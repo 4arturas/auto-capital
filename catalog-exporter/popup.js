@@ -426,7 +426,11 @@ btnClear.addEventListener('click', async () => {
 async function verifyLicenseKey(key) {
   const cleanKey = String(key || '').trim();
   if (!cleanKey) return false;
-  if (!GUMROAD_PRODUCT_ID) return MASTER_DEV_KEYS.includes(cleanKey.toUpperCase());
+  if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase())) {
+    const self = await chrome.management?.getSelf?.().catch(() => null);
+    return !GUMROAD_PRODUCT_ID || self?.installType === 'development';
+  }
+  if (!GUMROAD_PRODUCT_ID) return false;
 
   const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
     method: 'POST',

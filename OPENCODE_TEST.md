@@ -1,131 +1,104 @@
-# Užduotis `opencode` konsoliniam agentui - Automatinis Playwright MV3 PRO E2E testavimas (`catalog-exporter`)
+# Instrukcija `opencode` agentui - Automatinis Playwright MV3 PRO E2E ir Saugus Anti-Ban Komerciniu Svetainiu Testavimas
 
-Šis failas skirtas **`opencode` CLI** agentui (ir kūrėjui namuose) atlikti pilną automatinį naršyklės plėtinio testavimą kaip tikram vartotojui su įjungta **PRO** versija ant tikrų el. parduotuvių svetainių.
-
-> **APIMTIES TAISYKLĖ:**
-> Šiame etape atlik tik **`catalog-exporter/`** (`Catalog & Price Exporter v1.0.0`) automatinį E2E testavimą ir rastų klaidų pataisymą.
-> Kitų plėtinių (`property-exporter/`, `review-exporter/`, `order-exporter/`) kodo kol kas nekeisk ir nepublikuok.
+Sis failas apraso visa **`auto-capital`** visu 6 pletiniu testavimo architektura **`opencode` CLI** agentui ir kurejui:
+1. Greitus regresinius varikliu ir `popup.js` testus (`tests/e2e/*.test.cjs`).
+2. Pilnus Playwright MV3 narsykles E2E rinkinius (`tests/e2e/*.e2e.mjs`).
+3. **3 lygiu saugu (Zero-Ban) komerciniu svetainiu su griezta botu apsauga testavima** (`tests/e2e/safe-commercial-test.mjs` - Amazon, Booking, Zillow, LinkedIn, Trustpilot, Stripe ir pan. be jokios IP ar paskyros blokavimo rizikos).
 
 ---
 
-## Kaip paleisti namuose per `opencode`
+## 1. Greita visu testu komandu suvestine
 
-1. Atsinaujink repozitoriją:
+Paleidziama is repozitorijos saknies (jei `tests/e2e/node_modules` dar nera: `cd tests/e2e && npm install && npx playwright install chromium`):
+
+```bash
+# 1. Pre-publish auditas ir visu 6 .zip pakuociu sugeneravimas
+node scripts/release-prep.mjs
+
+# 2. Greiti unit / regresiniai varikliu ir licenciju testai (su --test-force-exit del Edge proceso)
+node --test --test-force-exit tests/e2e/easy-scraper.test.cjs
+node --test --test-force-exit tests/e2e/lead-extractor.test.cjs
+node --test --test-force-exit tests/e2e/catalog-exporter.test.cjs
+node --test --test-force-exit tests/e2e/property-exporter.test.cjs
+node --test --test-force-exit tests/e2e/review-exporter.test.cjs
+node --test --test-force-exit tests/e2e/order-exporter.test.cjs
+
+# 3. Pilni Playwright MV3 narsykles PRO E2E rinkiniai (373 patikros per 6 pletinius)
+node tests/e2e/easy-scraper.e2e.mjs
+node tests/e2e/lead-extractor.e2e.mjs
+node tests/e2e/catalog-exporter.e2e.mjs
+node tests/e2e/property-exporter.e2e.mjs
+node tests/e2e/review-exporter.e2e.mjs
+node tests/e2e/order-exporter.e2e.mjs
+
+# 4. Saugus komerciniu svetainiu testavimas (Zero-Ban - zr. 3 skilti zemiau)
+node tests/e2e/safe-commercial-test.mjs --archetypes
+node tests/e2e/safe-commercial-test.mjs --cdp-inspect --port 9222
+node tests/e2e/safe-commercial-test.mjs --capture --port 9222
+node tests/e2e/safe-commercial-test.mjs --replay
+```
+
+---
+
+## 2. Architektura: „Staged Temp Extension“ wrapperis (`tests/e2e/lib/harness.mjs`)
+
+Produkciniai `manifest.json` failai naudoja tik minimalius parduotuviu leidimus (`["activeTab", "scripting"]` arba `+ "storage"`), neturi `background.service_worker` ir neturi `<all_urls>`. Kad produkcinis kodas liktu **100 % svarus**, `stageExtension()` daro laikina kopija tik `os.tmpdir()` aplanke:
+- Sukuria 1 eilutes `__test_sw.js` (`extId` nuskaitymui is `chrome-extension://<id>/__test_sw.js`).
+- Laikinoje `manifest.json` kopijoje prideda `tabs` ir `<all_urls>`.
+- Laikinoje `popup.js` kopijoje nukreipia `chrome.tabs.query` i paskutini atidaryta `http(s)://` taba.
+- Visuose 6 pletiniuose bandomasis raktas `PRO-2026` veikia tik kurejo / isskleistame rezime (`chrome.management.getSelf()?.installType === 'development'`), todel parduotuves `.zip` pakuoteje su irasytu `GUMROAD_PRODUCT_ID` priimami **tik tikri apmoketi Gumroad raktai**.
+
+---
+
+## 3. Kaip `opencode` saugiai testuoja tikras komercines svetaines su griezta botu apsauga (Amazon, Booking, Zillow, LinkedIn ir kt.)
+
+### Kodel negalima naudoti iprasto headless crawlerio?
+Didziosios komercines platformos (Amazon, Booking.com, Zillow, LinkedIn, Etsy, eBay, Trustpilot, Airbnb) tikrina:
+1. **TLS / JA4 ir WebDriver pedsakus** (`headless` narsykle be zmogaus slapuku krenta is karto).
+2. ** Dirbtine navigacija ir uzklausu dazni** (automatiniai `page.goto()`, greiti paspaudimai ar keliu puslapiu ciklas aktyvuoja Cloudflare Turnstile, PerimeterX, DataDome arba uzblokuoja namu IP / asmenine paskyra).
+
+Todėl sukurtas specialus irankis **`tests/e2e/safe-commercial-test.mjs`**, turintis **3 visiskai saugius (Zero-Ban) rezimus**:
+
+### Rezimas 1: `--archetypes` (100 % Offline sudetingu komerciniu DOM maketu MV3 testas)
+```bash
+node tests/e2e/safe-commercial-test.mjs --archetypes
+```
+- Paleidzia vietini `127.0.0.1` serveri ir per `context.route('**/*')` **100 % blokuoja bet koki isorini interneta**.
+- Tikrina visus 6 tikrus MV3 pletinius pries tikroviskas komercines DOM strukturas:
+  - Marketplace prekiu paieska su `data-asin`, `a-offscreen` kainomis, `a-text-price` senomis kainomis, sutrumpintais pavadinimais ir JSON-LD (`catalog-exporter`);
+  - Viesbuciu / OTA paieskos korteles su `data-testid="property-card"` ir `data-testid="price-and-discounted-price"` (`easy-scraper`);
+  - NT portalo split-map korteles su `<address>..., TX 78701</address>` + `$540,000` ir `$2,650/mo` (`property-exporter`);
+  - B2B partneriu kataloga su `[at]` maskuotais el. pastais, telefonais ir profiliu URL (`lead-extractor`);
+  - Sertifikuotu atsiliepimu srauta su `data-service-review-rating` ir reitingu filtrais (`review-exporter`);
+  - Paskyros uzsakymu bei PVM PDF saskaitu lentele su Paid / Delivered / Refunded statusais (`order-exporter`).
+
+### Rezimas 2: `--cdp-inspect` (Pasyvus Read-Only skaitymas is JAU atidaryto zmogaus narsykles tabo)
+Kai kurejas ar `opencode` nori patikrinti pletini ant **tikro gyvo Amazon, Booking, Zillow ar LinkedIn puslapio**:
+1. Naudojama jau veikianti normali darbalaukio Chrome/Brave narsykle su `--remote-debugging-port=9222` (pvz. `~/.opencode-browser-profile`), kurioje **zmogus iprastai atsidare 1 puslapi** (su savo normaliu TLS fingerprintu ir sesija).
+2. `opencode` paleidzia:
    ```bash
-   git pull
+   node tests/e2e/safe-commercial-test.mjs --cdp-inspect --port 9222
+   # arba tik vienam pletiniui:
+   node tests/e2e/safe-commercial-test.mjs --cdp-inspect --port 9222 --ext catalog-exporter
    ```
-2. Paleisk `opencode` projekto šaknyje ir paduok šį promptą:
-   ```text
-   Perskaityk OPENCODE_TEST.md ir AGENTS.md. Sukurk ir prasuk Playwright MV3 PRO E2E testus plėtiniui catalog-exporter ant gyvų svetainių ir lokalių edge-case maketų, ištaisyk visas rastas realaus pasaulio klaidas catalog-exporter kode (įskaitant sutrumpintus pavadinimus su '...' kai <a title="..."> turi pilną pavadinimą), vėl prasuk testus iki 100% žalių ir pateik ataskaitą.
+3. **5 grieztos saugos garantijos (`--cdp-inspect`):**
+   - **Nulis navigacijos:** skriptas NIEKADA nekviecia `page.goto()`, `reload()`, `click()`, `scroll()` ir nekeicia URL.
+   - **CAPTCHA / WAF saugiklis (*Circuit Breaker*):** jei puslapyje matomas Cloudflare / Turnstile / CAPTCHA / `unusual traffic` tekstas, skriptas taba is karto praleidzia ir pranasa vartotojui.
+   - **Vienkartinis pasyvus DOM skaitymas:** atmintyje ivykdomas tik skaitymo `*-engine.js` IIFE (100 % identiska tam, kas ivyksta zmogui viena karta paspaudus pletinio ikona `activeTab` rezime).
+   - **PII maskavimas:** el. pastai ir telefono numeriai konsoles ataskaitoje uzmaskuojami (`el***@nordiccloud.io`, `+370***67`).
+   - **Narsykle lieka atidaryta:** `browser.close()` ant CDP tik atjungia Playwright lizda ir neuzdaro vartotojo langu.
+
+### Rezimas 3: `--capture` + `--replay` („Issaugok 1 karta -> Testuok 1000 kartu Offline“)
+Tai geriausias budas `opencode` agentui taisyti DOM bugus (TDD) ant tikru Amazon / Zillow / Booking puslapiu nesikreipiant i svetaine antra karta:
+1. **Variantas 3A (automatinis DOM snapshot is atidaryto CDP tabo):**
+   ```bash
+   node tests/e2e/safe-commercial-test.mjs --capture --port 9222
    ```
-
----
-
-## 1. Architektūra: „Staged Temp Extension“ wrapperis (produkcinis kodas lieka 100% švarus!)
-
-Produkcinis `catalog-exporter/manifest.json` naudoja minimalius parduotuvių leidimus (`["activeTab", "scripting", "storage"]`), neturi `background.service_worker` ir neturi `<all_urls>`. Todėl naiviai užkrovus aplanką į Playwright atsiranda 3 techniniai barjerai:
-
-1. **Naršyklės kanalas:** senasis headless arba `msedge` headless ignoruoja `--load-extension`. Privaloma naudoti Playwright Chromium su naujuoju headless režimu:
-   ```javascript
-   import { chromium } from 'playwright';
-   // Paleidžiant persistent context su plėtiniu:
-   const context = await chromium.launchPersistentContext(userDataDir, {
-     channel: 'chromium',
-     headless: true,
-     acceptDownloads: true,
-     permissions: ['clipboard-read', 'clipboard-write'],
-     args: [
-       `--disable-extensions-except=${stagedExtDir}`,
-       `--load-extension=${stagedExtDir}`,
-     ],
-   });
+   Skriptas nuskaitys atidaryto tabo sugeneruota DOM, **ismest visus `<script>`, `<iframe>`, sekimo pikselius, inline `on*` atributus bei slapukus**, pridės `<base href="...">` ir issaugos statini `.html` faila i `tests/fixtures/commercial/` (sis aplankas itrauktas i `.gitignore`, kad privatus duomenys niekada nepatektu i GitHub!).
+2. **Variantas 3B (visiskai rankinis `Ctrl+S` is bet kurios narsykles net be CDP):**
+   Atidaryk bet kuria komercine svetaine savo kasdieneje narsykleje, paspausk `Ctrl+S`, pasirink *Webpage, Single File (`.mhtml`)* arba *Webpage, HTML Only (`.html`)* ir imesk faila i `tests/fixtures/commercial/<ext-slug>/` (pvz. `tests/fixtures/commercial/property-exporter/zillow-austin.mhtml`).
+3. **Atkurimas 100 % Offline su pilnu MV3 popup ir CSV eksportu:**
+   ```bash
+   node tests/e2e/safe-commercial-test.mjs --replay
    ```
-   *(Jei `playwright` arba `chromium` dar neįdiegtas aplinkoje, įsidiek atskirame testų aplanke arba `/tmp/pw-e2e`: `npm init -y && npm i -D playwright && npx playwright install chromium` — neįtrauk `node_modules/` į Git!)*
-
-2. **Dinaminis `extensionId` nustatymas:** kadangi produkciniame `manifest.json` nėra `service_worker`, laikinoje kopijoje (`os.tmpdir()`) testų paleidiklis:
-   - sukuria 1 eilutės failą `__test_sw.js` (`self.__e2e = true;`);
-   - laikinoje `manifest.json` kopijoje prideda `"background": { "service_worker": "__test_sw.js" }`, `"host_permissions": ["<all_urls>"]` ir `"tabs"` į `permissions`;
-   - iš `context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')` URL (`chrome-extension://<id>/__test_sw.js`) ištraukia tikslų `extId`.
-
-3. **Tikro svetainės tabo skenavimas iš `popup.html`:** kai Playwright atidaro `chrome-extension://${extId}/popup.html` kaip tabą, `chrome.tabs.query({ active: true, currentWindow: true })` grąžintų patį `popup.html` vietoj testuojamos el. parduotuvės. Todėl **tik laikinoje `popup.js` kopijoje** pačioje failo pradžioje įklijuojamas 8 eilučių maršrutizatorius:
-   ```javascript
-   // INJECTED ONLY IN TEMP STAGED COPY FOR PLAYWRIGHT E2E
-   (() => {
-     const origQuery = chrome.tabs.query.bind(chrome.tabs);
-     chrome.tabs.query = async (queryInfo) => {
-       const allTabs = await origQuery({});
-       const target = allTabs.filter(t => /^https?:\/\//i.test(t.url || '')).pop();
-       return target ? [target] : origQuery(queryInfo);
-     };
-   })();
-   ```
-
-**GRIEŽTA TAISYKLĖ:** šie pakeitimai daromi **TIK `fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-ext-'))` laikinoje kopijoje**! Tikrasis `catalog-exporter/manifest.json` ir `catalog-exporter/popup.js` repozitorijoje niekada negali gauti `tabs`, `<all_urls>` ar `__test_sw.js`.
-
----
-
-## 2. Kur dėti E2E testų skriptą projekte
-
-- Sukurk švarų testų paleidiklį `tests/e2e/catalog-exporter.e2e.mjs` (ir, jei reikia lokalių priklausomybių, `tests/e2e/package.json` — `node_modules/` ir `test-results/` jau ignoruojami `.gitignore`).
-- Testas paleidžiamas viena komanda:
-  ```bash
-  node tests/e2e/catalog-exporter.e2e.mjs
-  ```
-
----
-
-## 3. Ką privaloma ištestuoti `catalog-exporter` E2E scenarijuose
-
-### A. Pilnas vartotojo kelias (UI + FREE -> PRO + Multi-Page + CSV + Clipboard)
-Naudojant `catalog-exporter/popup.html` elementus:
-1. **FREE režimo ribojimas (`FREE_ITEM_LIMIT = 15`):**
-   - Atidaryk katalogo puslapį su `> 15` prekių (pvz. `https://books.toscrape.com/catalogue/page-1.html`, 20 prekių).
-   - Atidaryk `chrome-extension://${extId}/popup.html`.
-   - Patikrink: `#item-count` == `'15'`, `#item-total` == `'/ 20'`, `#limit-banner.visible` matomas su `#limit-text` == `'🔒 +5'`, `#pro-pill` nematomas, `#btn-append` turi klasę `pro-locked`.
-   - Paspausk `#btn-csv`, sugauk `popupPage.waitForEvent('download')` -> patikrink, kad parsiųstame CSV yra UTF-8 BOM (`\uFEFF`), tiksliai **16 eilučių** (1 antraštė + 15 prekių) ir `\r\n` eilučių pabaigos.
-2. **Neteisingo ir teisingo PRO rakto patikra:**
-   - Paspausk `#btn-pro` (arba `#limit-banner`), į `#pro-input` suvesk `'WRONG-KEY'`, spausk `#btn-verify` -> `#pro-status` parodo klaidą, `isPro` lieka `false`.
-   - Suvesk `'PRO-2026'`, spausk `#btn-verify` -> `#pro-pill.visible` tampa matomas (`PRO`), `#limit-banner` pasislepia, `#item-count` tampa `'20'`, `#item-total` tampa `''`, `#btn-buy` paslėptas.
-3. **PRO Multi-Page sujungimas, deduplikacija ir išvalymas (`chrome.storage.local`):**
-   - Paspausk `#btn-append` -> `#append-label` rodo `(20)`, `#btn-clear.visible` tampa matomas.
-   - Dar kartą paspausk `#btn-append` tame pačiame puslapyje -> kiekis lieka `20` (jokių dublikatų!).
-   - Svetainės tabe pereik į `page-2.html`, perkrauk `popupPage.reload()` -> `#item-count` iškart rodo **`40`** (20 išsaugotų + 20 naujo puslapio).
-   - Paspausk `#btn-append` -> išsaugota `(40)`.
-   - Patikrink `#btn-copy` -> `await popupPage.evaluate(() => navigator.clipboard.readText())` grąžina TSV su **41 eilute** ir 10 stulpelių (`\t`).
-   - Patikrink `#btn-csv` -> parsiųstas `product-catalog-*.csv` turi **41 eilutę** (antraštė + 40 unikalių prekių).
-   - Paspausk `#btn-clear` -> išsaugotas sąrašas išsivalo, `#item-count` grįžta į einamojo puslapio `20`.
-4. **Filtrų (`ALL`, `% Sale`, `IN Stock`, `OUT Sold Out`) ir CSV saugos (Formula Injection) patikra:**
-   - Lokaliame HTML makete (užkrautame per `page.setContent(...)` arba vietinį `http.createServer` ant `http://127.0.0.1:0`) pateik kontrolinį rinkinį:
-     - prekę su nuolaida (`Regular Price: €100.00`, `Sale Price: €75.00` -> `Discount %` = `25%`, `In Stock`);
-     - išparduotą prekę (`Out of Stock`);
-     - europietiškas kainas (`1.299,99 €` -> `1299.99`, `EUR`);
-     - pavadinimą prasidedantį `=CMD|' /C calc'!A0` -> CSV/TSV eksporte privalo būti neutralizuotas su apostrofu `'=CMD...`, o neigiamas skaičius kainos stulpelyje neturi gauti apostrofo.
-   - Patikrink, kad `#cnt-sale`, `#cnt-stock`, `#cnt-out` tiksliai atitinka prekių skaičių, o paspaudus `#filter-sale` / `#filter-stock` / `#filter-out` eksportuojamos tik atitinkamos eilutės.
-
-### B. Realaus pasaulio gyvos el. parduotuvės (*Live Smoke Matrix*)
-Prasuk skenavimą ir CSV kokybės patikrą bent ant **4 gyvų viešų svetainių tipų** (jei kuri vieša svetainė tuo metu nepasiekiama ar blokuoja botus, pakeisk kita vieša to paties variklio parduotuve):
-1. **Klasikinis el. katalogas su puslapiavimu:** `https://books.toscrape.com/catalogue/page-1.html` ir `page-2.html` (GBP kainos, In Stock, multi-page).
-2. **El. komercijos testinis katalogas (kortelės + kainos):** `https://webscraper.io/test-sites/e-commerce/allinone/computers/laptops` (USD kainos, aprašymai, pavadinimai).
-3. **Tikra Shopify parduotuvė** (kolekcijos puslapis `/collections/all` ir produkto puslapis `/products/...` — JSON-LD / Shopify variants / compare-at nuolaidos).
-4. **WooCommerce arba Schema.org `Product` katalogas** (pvz. `https://scrapeme.live/shop/` arba kita gyva WooCommerce parduotuvė — `li.product`, valiutos, likučiai).
-
-### C. Automatinės duomenų kokybės patikros (*Quality Assertions*) kiekvienam eksportui
-Kiekvienai eksportuotai CSV/TSV eilutei (`Title, Brand / Vendor, Price, Regular Price, Discount %, Currency, Availability, SKU / Variants, Image URL, Product URL`) automatiškai tikrink:
-- Jokių `[object Object]`, `undefined`, `null`, `NaN` ar neišvalytų HTML žymų (`<div`, `<span`) jokioje ląstelėje.
-- `Price` (ir `Regular Price`, jei ne tuščias) yra švarus skaičius `/^\d+(?:\.\d{1,2})?$/` (`> 0`).
-- Jei `Regular Price` užpildytas, `Regular Price > Price`, o `Discount %` atitinka `/^\d+%$/`.
-- `Product URL` (ir `Image URL`, jei yra) prasideda `http://` arba `https://`.
-- **Pilni pavadinimai be dirbtinio nukirpimo:** jei DOM kortelėje matomas tekstas baigiasi `...` arba `…` (pvz. `A Light in the ...` svetainėje `books.toscrape.com` arba `webscraper.io`), o pats elementas ar nuoroda turi pilną `title` atributą (`<a title="A Light in the Attic">`), `catalog-engine.js` privalo paimti pilną `title` atributą vietoj nukirpto `textContent`! *(Žr. `catalog-exporter/catalog-engine.js` ~1109 eilutę — būtinai sutvarkyk šią logiką ir padenk E2E testu!)*
-
----
-
-## 4. Darbo eiga radus klaidą ir užbaigimas
-
-1. Jei testas ant gyvos svetainės ar lokalaus maketo parodo trūkumą `catalog-exporter/catalog-engine.js` ar `catalog-exporter/popup.js`:
-   - pataisyk jį minimaliu, švariu pakeitimu (nepažeisdamas MV3 ir parduotuvių taisyklių iš `AGENTS.md`);
-   - iš naujo paleisk `node tests/e2e/catalog-exporter.e2e.mjs`, kol **visi testai taps 100% žali**.
-2. Jei keitei `catalog-exporter/` kodą ir jau buvo sugeneruotas `.zip`, pergeneruok `catalog-exporter/catalog-exporter.zip` (7 failai šaknyje, bet **neįtrauk** `.zip` į Git!).
-3. Patikrink `git status -s` ir `git diff`:
-   - įsitikink, kad `catalog-exporter/manifest.json` ir `catalog-exporter/popup.js` neturi likusių testinių injekcijų;
-   - įsitikink, kad `node_modules/`, `*.zip` ar laikini failai nepakliuvo į Git.
-4. Pateik trumpą ataskaitą: kokios svetainės ir scenarijai ištestuoti, kiek prekių ištraukta, kokie bugai rasti ir ištaisyti.
+   Skriptas iskoduoja `.html` bei `.mhtml` failus, uzblokuoja bet koki isorini tinkla (`route.abort()`), pakelia tikra MV3 pletini, patikrina `popup.html` skaitiklius, atsisiuncia CSV ir patikrina kiekvieno langelio higiena!

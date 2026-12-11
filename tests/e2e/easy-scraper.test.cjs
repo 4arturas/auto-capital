@@ -35,17 +35,21 @@ async function scrape(t, html, url) {
   return page.evaluate(engine);
 }
 
-async function popup(t, data = { type: 'none', rows: [], headerRowCount: 0 }, { noTab, blocked, locale } = {}) {
+async function popup(t, data = { type: 'none', rows: [], headerRowCount: 0 }, { noTab, blocked, locale, installType = 'normal', savedPro } = {}) {
   const page = await fixture(t, {}, null, locale);
   await page.route('**/popup.html', route => route.fulfill({ path: path.join(extension, 'popup.html') }));
   await page.route('**/popup.js', route => route.fulfill({ path: path.join(extension, 'popup.js') }));
-  await page.addInitScript(({ data, noTab, blocked }) => {
+  await page.addInitScript(({ data, noTab, blocked, installType, savedPro }) => {
+    if (savedPro !== undefined && localStorage.getItem('easy_scraper_pro') === null) {
+      localStorage.setItem('easy_scraper_pro', savedPro);
+    }
+    chrome.management = { getSelf: async () => ({ installType }) };
     chrome.tabs = { query: async () => noTab ? [] : [{ id: 1 }] };
     chrome.scripting = { executeScript: async () => {
       if (blocked) throw new Error('Protected page');
       return [{ result: data }];
     } };
-  }, { data, noTab, blocked });
+  }, { data, noTab, blocked, installType, savedPro });
   await page.goto('https://scraper.test/popup.html');
   return page;
 }
@@ -229,4 +233,68 @@ test('activates from the keyboard, sends one request, and fails closed on bad HT
   assert(!(await field.isVisible()));
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#btn-csv').click()]);
   assert.equal(await fs.readFile(await download.path(), 'utf8'), '\uFEFF' + records.join('\r\n'));
+});
+
+test('recovers truncated card titles from title attributes and extracts quote/microdata cards', async t => {
+  const books = await scrape(t, `<main><ol class="row">
+    <li><article class="product_pod"><h3><a href="a-light/index.html" title="A Light in the Attic">A Light in the ...</a></h3><p class="price_color">&pound;51.77</p></article></li>
+    <li><article class="product_pod"><h3><a href="tipping/index.html" title="Tipping the Velvet">Tipping the Velvet</a></h3><p class="price_color">&pound;53.74</p></article></li>
+    <li><article class="product_pod"><h3><a href="soumission/index.html" title="Soumission">Soumission</a></h3><p class="price_color">&pound;50.10</p></article></li>
+  </ol></main>`, 'https://books.toscrape.com/catalogue/page-1.html');
+  assert.equal(books.type, 'list');
+  assert.equal(books.rows[1][0], 'A Light in the Attic');
+  assert.equal(books.rows[1][1], 'https://books.toscrape.com/catalogue/a-light/index.html');
+  assert.equal(books.rows[1][2], '£51.77');
+
+  const quotes = await scrape(t, `<main>
+    <div class="quote" itemscope itemtype="http://schema.org/CreativeWork"><span class="text" itemprop="text">“Quote one”</span><span>by <small class="author" itemprop="author">Albert Einstein</small> <a href="/author/Albert-Einstein">(about)</a></span></div>
+    <div class="quote" itemscope itemtype="http://schema.org/CreativeWork"><span class="text" itemprop="text">“Quote two”</span><span>by <small class="author" itemprop="author">J.K. Rowling</small> <a href="/author/J-K-Rowling">(about)</a></span></div>
+    <div class="quote" itemscope itemtype="http://schema.org/CreativeWork"><span class="text" itemprop="text">“Quote three”</span><span>by <small class="author" itemprop="author">Jane Austen</small> <a href="/author/Jane-Austen">(about)</a></span></div>
+  </main>`, 'https://quotes.toscrape.com/');
+  assert.equal(quotes.type, 'list');
+  assert.equal(quotes.rows.length, 4);
+  assert.equal(quotes.rows[1][0], '“Quote one”');
+  assert.equal(quotes.rows[1][1], 'https://quotes.toscrape.com/author/Albert-Einstein');
+  assert.match(quotes.rows[1][2], /Albert Einstein/);
+
+  const breadcrumbsOnly = await scrape(t, `<main>
+    <ol itemscope itemtype="https://schema.org/BreadcrumbList">
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a href="/"><span itemprop="name">Home</span></a></li>
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a href="/b"><span itemprop="name">Books</span></a></li>
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a href="/c"><span itemprop="name">Poetry</span></a></li>
+    </ol><h1>Single Article</h1><p>Body text.</p></main>`);
+  assert.equal(breadcrumbsOnly.type, 'none');
+});
+
+test('rejects offline format-matching keys, non-dev master keys, and legacy unscoped activations', async t => {
+  const records = Array.from({ length: 16 }, (_, index) => [`Record ${index}`]);
+  const page = await popup(t, { type: 'table', rows: records, headerRowCount: 0 }, { installType: 'normal', savedPro: '1' });
+  assert(!(await page.locator('#pro-pill').isVisible()));
+  assert.equal(await page.locator('#row-count').textContent(), '15');
+
+  await page.locator('#btn-pro').click();
+  const field = page.getByRole('textbox', { name: 'License key' });
+
+  // Network failure (aborted by fixture) must NOT unlock format-matching key
+  await field.fill('AAAAAAAA-BBBBBBBB-CCCCCCCC-DDDDDDDD');
+  await field.press('Enter');
+  await page.waitForFunction(() => !document.getElementById('btn-verify').disabled);
+  assert(!(await page.locator('#pro-pill').isVisible()));
+  assert.equal(await page.locator('#pro-status').textContent(), 'Could not verify the license. Try again.');
+
+  // Developer master key must be rejected in non-development installs
+  await page.route('https://api.gumroad.com/v2/licenses/verify', route => route.fulfill({ status: 404, json: { success: false } }));
+  await field.fill('PRO-2026');
+  await field.press('Enter');
+  await page.waitForFunction(() => !document.getElementById('btn-verify').disabled);
+  assert(!(await page.locator('#pro-pill').isVisible()));
+  assert.equal(await page.locator('#pro-status').textContent(), 'Invalid license key');
+
+  // Developer master key works in unpacked development install
+  const devPage = await popup(t, { type: 'table', rows: records, headerRowCount: 0 }, { installType: 'development' });
+  await devPage.locator('#btn-pro').click();
+  await devPage.getByRole('textbox', { name: 'License key' }).fill('PRO-2026');
+  await devPage.getByRole('textbox', { name: 'License key' }).press('Enter');
+  await devPage.locator('#pro-pill').waitFor();
+  assert.equal(await devPage.locator('#row-count').textContent(), '16');
 });

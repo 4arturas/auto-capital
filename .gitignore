@@ -42,6 +42,7 @@ package-lock.json
 browser_data/
 test-results/
 playwright-report/
+tests/fixtures/commercial/
 *.zip
 debug_page.html
 

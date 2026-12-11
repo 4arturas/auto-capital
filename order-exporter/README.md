@@ -15,7 +15,8 @@ echo "Sekmingai sukurtas: $(pwd)/order-exporter.zip"
 From the repository root, with the Playwright dependency installed in `tests/e2e` and Microsoft Edge available:
 
 ```bash
-node --test tests/e2e/order-exporter.test.cjs
+node --test --test-force-exit tests/e2e/order-exporter.test.cjs
+node tests/e2e/order-exporter.e2e.mjs
 ```
 
 The Paid filter includes only Paid or Delivered orders. Unrecognized or missing payment statuses are exported as Unknown and remain in All. If a ledger save or clear fails, the previously saved ledger stays unchanged.

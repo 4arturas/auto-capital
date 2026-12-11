@@ -254,7 +254,7 @@
   // 3. Visible text scan (emails, obfuscated [at]/[dot] emails, and phone numbers)
   const rawText = document.body ? readVisibleText(document.body) : '';
   const emailRe = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9\-]+(?:\.[a-zA-Z0-9\-]+)+/g;
-  const phoneRe = /(?:\+\d{1,3}[\s.\-]+\(?\d{1,4}\)?[\s.\-]+\d{4,8}|(?:\+\d{1,3}[\s.\-]?)?(?:\(\d{2,4}\)[\s.\-]?|\d{2,4}[\s.\-])\d{3,4}[\s.\-]\d{2,4}(?:[\s.\-]\d{2,4})?)/g;
+  const phoneRe = /(?<![\w+])(?:\+\d{1,3}(?:[ \t\u00A0.\-]*\(\d{1,4}\)(?:[.\-]|[ \t\u00A0]+)?|(?:[.\-]|[ \t\u00A0]+))\d{1,8}(?:(?:[.\-]|[ \t\u00A0]+)\(?\d{1,8}\)?){0,4}|(?:\+\d{1,3}(?:[.\-]|[ \t\u00A0]+)?)?(?:\(\d{2,4}\)(?:[.\-]|[ \t\u00A0]+)?|\d{2,4}(?:[.\-]|[ \t\u00A0]+))\d{3,4}(?:[.\-]|[ \t\u00A0]+)\d{2,4}(?:(?:[.\-]|[ \t\u00A0]+)\d{2,4})?)(?!\d)/g;
   const lines = rawText.split('\n');
   for (const line of lines) {
     for (const [email] of deobfuscateText(line).matchAll(emailRe)) addEmail(email, null);

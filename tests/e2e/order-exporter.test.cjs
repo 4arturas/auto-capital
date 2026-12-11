@@ -33,28 +33,46 @@ async function scan(page, html) {
   return (await page.evaluate(engine)).orders;
 }
 
-async function openPopup(page, orders, { saved = [], pro = true } = {}) {
-  for (const file of ['popup.html', 'popup.js']) {
-    await page.route(`${base}/${file}`, route => route.fulfill({ path: path.join(extension, file) }));
-  }
-  await page.addInitScript(({ orders, saved, pro }) => {
+async function openPopup(page, orders, { saved = [], pro = true, productId = '', installType = 'normal', legacyLocalPro = false } = {}) {
+  await page.route(`${base}/popup.html`, route => route.fulfill({ path: path.join(extension, 'popup.html') }));
+  await page.route(`${base}/popup.js`, async route => {
+    const file = path.join(extension, 'popup.js');
+    if (!productId) return route.fulfill({ path: file });
+    const script = await fs.readFile(file, 'utf8');
+    return route.fulfill({
+      contentType: 'application/javascript',
+      body: script.replace("const GUMROAD_PRODUCT_ID = '';", `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
+    });
+  });
+  await page.addInitScript(({ orders, saved, pro, installType, legacyLocalPro }) => {
+    if (legacyLocalPro && sessionStorage.getItem('legacySeeded') === null) {
+      localStorage.setItem('order_exporter_pro', '1');
+      sessionStorage.setItem('legacySeeded', '1');
+    }
+    if (sessionStorage.getItem('pro') === null) sessionStorage.setItem('pro', JSON.stringify(pro));
+    chrome.management = { getSelf: async () => ({ installType }) };
     chrome.tabs = { query: async () => [{ id: 1 }] };
     chrome.scripting = { executeScript: async () => [{ result: { orders } }] };
     chrome.storage = { local: {
       get: async () => ({
-        order_exporter_pro: pro,
+        order_exporter_pro: JSON.parse(sessionStorage.getItem('pro')),
         order_exporter_saved: JSON.parse(sessionStorage.getItem('saved') ?? JSON.stringify(saved)),
       }),
       set: async items => {
         if (window.rejectLedger) throw new Error('Ledger write failed');
-        sessionStorage.setItem('saved', JSON.stringify(items.order_exporter_saved));
+        if ('order_exporter_saved' in items) sessionStorage.setItem('saved', JSON.stringify(items.order_exporter_saved));
+        if ('order_exporter_pro' in items) sessionStorage.setItem('pro', JSON.stringify(items.order_exporter_pro));
       },
       remove: async () => {
         if (window.rejectLedger) throw new Error('Ledger clear failed');
         sessionStorage.setItem('saved', '[]');
       },
     } };
-  }, { orders, saved, pro });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => {
+      if (window.rejectCopy) throw new Error('Clipboard unavailable');
+      window.copiedText = text;
+    } } });
+  }, { orders, saved, pro, installType, legacyLocalPro });
   await page.goto(`${base}/popup.html`);
   await page.waitForFunction(() => /^\d+$/.test(document.getElementById('ord-count').textContent));
 }
@@ -166,4 +184,64 @@ test('does not offer purchases until the Gumroad product is configured', async t
   await page.locator('#btn-pro').click();
   assert(await page.locator('#pro-input').isVisible());
   assert(!(await page.locator('#btn-buy').isVisible()));
+});
+
+test('enforces strict Gumroad verification, product scoping, and no offline regex bypass', async t => {
+  const page = await fixture(t);
+  const verifyUrl = 'https://api.gumroad.com/v2/licenses/verify';
+  let mode = 'abort';
+  const calls = [];
+  await page.route(verifyUrl, route => {
+    calls.push(Object.fromEntries(new URLSearchParams(route.request().postData())));
+    if (mode === 'abort') return route.abort();
+    if (mode === '503') return route.fulfill({ status: 503, body: 'Down' });
+    if (mode === 'refunded') return route.fulfill({ status: 200, json: { success: true, purchase: { refunded: true } } });
+    return route.fulfill({ status: 200, json: { success: true, purchase: { refunded: false, chargebacked: false } } });
+  });
+
+  const rows = await scan(page, `<table><tr><th>Order ID</th><th>Total</th></tr>` +
+    Array.from({ length: 18 }, (_, i) => `<tr><td>ORD-${100 + i}</td><td>$10.00</td></tr>`).join('') + '</table>');
+  await openPopup(page, rows, { pro: true, productId: 'order-prod-id', installType: 'normal', legacyLocalPro: true });
+
+  assert.equal(await page.locator('#ord-count').textContent(), '15');
+  assert(!(await page.locator('#pro-pill').isVisible()));
+  await page.locator('#btn-pro').click();
+  assert(await page.locator('#btn-buy').isVisible());
+
+  // Dev key must not unlock customer install once productId is configured
+  mode = 'refunded';
+  await page.fill('#pro-input', 'PRO-2026');
+  await page.click('#btn-verify');
+  await page.waitForFunction(() => !document.getElementById('btn-verify').disabled);
+  assert(!(await page.locator('#pro-pill').isVisible()));
+
+  // Network failure with UUID-like key must NOT unlock via offline regex
+  mode = 'abort';
+  await page.fill('#pro-input', 'AAAAAAAA-BBBB-CCCC-DDDD');
+  await page.click('#btn-verify');
+  await page.waitForFunction(() => !document.getElementById('btn-verify').disabled);
+  assert(!(await page.locator('#pro-pill').isVisible()));
+  assert.match(await page.locator('#pro-status').textContent(), /verify|try again/i);
+
+  // Valid Gumroad purchase unlocks and scopes activation to productId
+  mode = 'ok';
+  await page.fill('#pro-input', 'AAAAAAAA-BBBB-CCCC-DDDD');
+  await page.click('#btn-verify');
+  await page.locator('#pro-pill').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#ord-count').textContent(), '18');
+  await page.reload();
+  await page.locator('#pro-pill').waitFor({ state: 'visible' });
+});
+
+test('reports clipboard errors without unhandled rejection and recovers on retry', async t => {
+  const page = await fixture(t);
+  const rows = await scan(page, '<table><tr><th>Order ID</th><th>Total</th></tr><tr><td>ORD-77</td><td>$19.00</td></tr></table>');
+  await openPopup(page, rows, { pro: false });
+  await page.evaluate(() => { window.rejectCopy = true; });
+  await page.click('#btn-copy');
+  await page.getByRole('status').filter({ hasText: /copy/i }).waitFor();
+  await page.evaluate(() => { window.rejectCopy = false; });
+  await page.click('#btn-copy');
+  await page.waitForFunction(() => Boolean(window.copiedText));
+  assert.equal(await page.locator('#ledger-status').textContent(), '');
 });

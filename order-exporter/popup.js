@@ -2,6 +2,7 @@ const FREE_ORDER_LIMIT = 15;
 // Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see OPENCODE_TASK.md)
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/order-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = '';
+const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || true;
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
 
 const CSV_HEADER = [
@@ -34,6 +35,8 @@ const I18N = {
     appendBtn: '+ Save Orders',
     appendProBtn: '🔒 + Multi-Page Ledger',
     ledgerError: 'Could not update the saved ledger. Try again.',
+    copyError: 'Could not copy orders to clipboard. Try again.',
+    verifyError: 'Could not verify license. Check connection and try again.',
     freeLimit: 'Free limit: 15 orders / export',
     proActive: '✓ PRO Unlocked (Unlimited + Ledger)',
     invalidKey: 'Invalid license key',
@@ -48,6 +51,8 @@ const I18N = {
     appendBtn: '+ Į žurnalą',
     appendProBtn: '🔒 + Kelių psl. žurnalas',
     ledgerError: 'Nepavyko atnaujinti žurnalo. Bandykite dar kartą.',
+    copyError: 'Nepavyko nukopijuoti į iškarpinę. Bandykite dar kartą.',
+    verifyError: 'Nepavyko patvirtinti licencijos. Bandykite dar kartą.',
     freeLimit: 'Nemokamai: iki 15 užsakymų',
     proActive: '✓ PRO aktyvuotas (Neribota + Žurnalas)',
     invalidKey: 'Neteisingas licencijos raktas',
@@ -62,6 +67,8 @@ const I18N = {
     appendBtn: '+ Zum Journal',
     appendProBtn: '🔒 + Mehrseiten-Journal',
     ledgerError: 'Journal konnte nicht aktualisiert werden. Bitte erneut versuchen.',
+    copyError: 'Kopieren fehlgeschlagen. Bitte erneut versuchen.',
+    verifyError: 'Lizenzprüfung fehlgeschlagen. Bitte erneut versuchen.',
     freeLimit: 'Gratis-Limit: 15 Bestellungen',
     proActive: '✓ PRO Aktiviert (Unbegrenzt)',
     invalidKey: 'Ungültiger Lizenzschlüssel',
@@ -76,6 +83,8 @@ const I18N = {
     appendBtn: '+ Al libro',
     appendProBtn: '🔒 + Libro multipágina',
     ledgerError: 'No se pudo actualizar el libro. Inténtalo de nuevo.',
+    copyError: 'No se pudo copiar al portapapeles. Inténtalo de nuevo.',
+    verifyError: 'No se pudo verificar la licencia. Inténtalo de nuevo.',
     freeLimit: 'Límite gratis: 15 pedidos',
     proActive: '✓ PRO Activado (Ilimitado)',
     invalidKey: 'Clave no válida',
@@ -90,6 +99,8 @@ const I18N = {
     appendBtn: '+ Au journal',
     appendProBtn: '🔒 + Journal multi-pages',
     ledgerError: 'Impossible de mettre à jour le journal. Réessayez.',
+    copyError: 'Impossible de copier dans le presse-papiers. Réessayez.',
+    verifyError: 'Impossible de vérifier la licence. Réessayez.',
     freeLimit: 'Limite gratuite : 15 commandes',
     proActive: '✓ PRO Activé (Illimité)',
     invalidKey: 'Clé invalide',
@@ -104,6 +115,8 @@ const I18N = {
     appendBtn: '+ Do rejestru',
     appendProBtn: '🔒 + Rejestr wielostronny',
     ledgerError: 'Nie udało się zaktualizować rejestru. Spróbuj ponownie.',
+    copyError: 'Nie udało się skopiować do schowka. Spróbuj ponownie.',
+    verifyError: 'Nie udało się zweryfikować licencji. Spróbuj ponownie.',
     freeLimit: 'Limit darmowy: 15 zamówień',
     proActive: '✓ PRO Aktywne (Bez limitu)',
     invalidKey: 'Nieprawidłowy klucz',
@@ -151,7 +164,7 @@ document.getElementById('help-append').textContent = t.appendDesc;
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
-let isPro = localStorage.getItem('order_exporter_pro') === '1';
+let isPro = false;
 let helpOpen = localStorage.getItem('order_exporter_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
@@ -318,13 +331,21 @@ btnAppend.addEventListener('click', () => {
 
 btnClear.addEventListener('click', () => updateLedger(true));
 
+async function isDevInstall() {
+  try {
+    return (await chrome.management?.getSelf?.())?.installType === 'development';
+  } catch (_) {
+    return false;
+  }
+}
+
 async function verifyLicenseKey(key, isRevalidation = false) {
   const cleanKey = key.trim();
-  if (!cleanKey) return false;
-  if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase())) {
-    return true;
+  if (!cleanKey) return { ok: false, error: t.invalidKey };
+  if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase()) && (!GUMROAD_PRODUCT_ID || await isDevInstall())) {
+    return { ok: true };
   }
-  if (!GUMROAD_PRODUCT_ID) return false;
+  if (!GUMROAD_PRODUCT_ID) return { ok: false, error: t.invalidKey };
 
   let response;
   try {
@@ -338,29 +359,45 @@ async function verifyLicenseKey(key, isRevalidation = false) {
       }),
     });
   } catch (_) {
-    return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/i.test(cleanKey);
+    return { ok: false, error: t.verifyError };
   }
 
-  if (!response.ok) return false;
+  if (response.status === 429 || response.status >= 500) {
+    return { ok: false, error: t.verifyError };
+  }
+  if (!response.ok) return { ok: false, error: t.invalidKey };
   const json = await response.json().catch(() => null);
-  return json?.success === true && Boolean(json.purchase && !json.purchase.refunded && !json.purchase.chargebacked);
+  if (!json) return { ok: false, error: t.verifyError };
+  const purchase = json.purchase;
+  const valid =
+    json.success === true &&
+    Boolean(purchase) &&
+    typeof purchase === 'object' &&
+    !Array.isArray(purchase) &&
+    !purchase.refunded &&
+    !purchase.chargebacked;
+  return valid ? { ok: true } : { ok: false, error: t.invalidKey };
 }
 
 async function handleVerify() {
-  if (btnVerify.disabled) return;
+  if (btnVerify.disabled || isPro) return;
   btnVerify.disabled = true;
+  proStatus.textContent = '';
   try {
-    const ok = await verifyLicenseKey(proInput.value);
-    if (ok) {
-      isPro = true;
-      localStorage.setItem('order_exporter_pro', '1');
+    const res = await verifyLicenseKey(proInput.value);
+    if (res.ok) {
       try {
-        await chrome.storage.local.set({ order_exporter_pro: true });
-      } catch (_) {}
-      proInput.value = '';
-      updateUIState();
+        await chrome.storage.local.set({ order_exporter_pro: LICENSE_SCOPE });
+        isPro = true;
+        proInput.value = '';
+        proStatus.textContent = '';
+        updateUIState();
+      } catch (_) {
+        proStatus.textContent = t.verifyError;
+        proStatus.style.color = '#ef4444';
+      }
     } else {
-      proStatus.textContent = t.invalidKey;
+      proStatus.textContent = res.error || t.invalidKey;
       proStatus.style.color = '#ef4444';
     }
   } finally {
@@ -414,10 +451,7 @@ function toTsv(rows) {
 async function loadSavedStateAndScan() {
   try {
     const store = await chrome.storage.local.get(['order_exporter_saved', 'order_exporter_pro']);
-    if (store?.order_exporter_pro && !isPro) {
-      isPro = true;
-      localStorage.setItem('order_exporter_pro', '1');
-    }
+    isPro = store?.order_exporter_pro === LICENSE_SCOPE;
     if (Array.isArray(store?.order_exporter_saved)) {
       savedOrders = store.order_exporter_saved;
     }
@@ -464,13 +498,18 @@ btnCsv.addEventListener('click', () => {
 btnCopy.addEventListener('click', async () => {
   const rowsToExport = getExportRows();
   if (rowsToExport.length <= 1) return;
-  await navigator.clipboard.writeText(toTsv(rowsToExport));
-  copyIcon.innerHTML = CHECK_SVG;
-  copyIcon.style.stroke = '#10b981';
-  setTimeout(() => {
-    copyIcon.innerHTML = COPY_SVG;
-    copyIcon.style.stroke = 'currentColor';
-  }, 1200);
+  ledgerStatus.textContent = '';
+  try {
+    await navigator.clipboard.writeText(toTsv(rowsToExport));
+    copyIcon.innerHTML = CHECK_SVG;
+    copyIcon.style.stroke = '#10b981';
+    setTimeout(() => {
+      copyIcon.innerHTML = COPY_SVG;
+      copyIcon.style.stroke = 'currentColor';
+    }, 1200);
+  } catch (_) {
+    ledgerStatus.textContent = t.copyError;
+  }
 });
 
 loadSavedStateAndScan();

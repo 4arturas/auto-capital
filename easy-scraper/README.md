@@ -116,6 +116,7 @@ With Node.js, Playwright, and Microsoft Edge available, run from the repository 
 
 ```powershell
 node --test tests\e2e\easy-scraper.test.cjs
+node tests\e2e\easy-scraper.e2e.mjs
 ```
 
 The tests use synthetic pages and mock the Gumroad API. Increase the manifest version before uploading an updated ZIP to a store.

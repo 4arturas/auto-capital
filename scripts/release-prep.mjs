@@ -1,0 +1,393 @@
+#!/usr/bin/env node
+/**
+ * Cross-platform Release Readiness Auditor & Store ZIP Packager for `auto-capital`.
+ *
+ * Works identically on Windows and Linux with ZERO external npm or Python dependencies
+ * (builds standard PKZIP Deflate archives using Node built-in `node:zlib`).
+ *
+ * Usage:
+ *   node scripts/release-prep.mjs                     # Audit & package all 6 extensions
+ *   node scripts/release-prep.mjs catalog-exporter    # Audit & package one extension
+ *   node scripts/release-prep.mjs --check-only        # Audit without writing .zip files
+ *   node scripts/release-prep.mjs catalog-exporter --set-gumroad <product_id> [--permalink <slug>]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import zlib from 'node:zlib';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+const EXTENSIONS = [
+  { slug: 'easy-scraper', engine: 'scraper-engine.js', mode: 'update' },
+  { slug: 'lead-extractor', engine: 'lead-engine.js', mode: 'update' },
+  { slug: 'catalog-exporter', engine: 'catalog-engine.js', mode: 'new' },
+  { slug: 'property-exporter', engine: 'property-engine.js', mode: 'new' },
+  { slug: 'review-exporter', engine: 'review-engine.js', mode: 'new' },
+  { slug: 'order-exporter', engine: 'order-engine.js', mode: 'new' },
+];
+
+const BANNED_STORE_BRANDS_RE =
+  /\b(Amazon|Booking\.com|Zillow|LinkedIn|Shopify|WooCommerce|Etsy|eBay|Airbnb|TripAdvisor|Trustpilot|Yelp|Rightmove|Realtor|Redfin|Stripe|PayPal|TikTok|Instagram|Facebook|YouTube|Telegram)\b/gi;
+
+// --- Standard CRC-32 & PKZIP writer (pure Node.js) ---
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function buildZipBuffer(entries) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  // Fixed clean DOS timestamp (2026-01-01 00:00:00) for deterministic builds
+  const dosTime = 0x0000;
+  const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
+
+  for (const { name, data } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    if (name.includes('/') || name.includes('\\')) {
+      throw new Error(`ZIP entry must be at archive root, got: ${name}`);
+    }
+    const crc = crc32(data);
+    const deflated = zlib.deflateRawSync(data, { level: 9 });
+    const useDeflate = deflated.length < data.length;
+    const compData = useDeflate ? deflated : data;
+    const method = useDeflate ? 8 : 0;
+
+    const localHdr = Buffer.alloc(30);
+    localHdr.writeUInt32LE(0x04034b50, 0);
+    localHdr.writeUInt16LE(20, 4);
+    localHdr.writeUInt16LE(0x0800, 6); // UTF-8 filename flag
+    localHdr.writeUInt16LE(method, 8);
+    localHdr.writeUInt16LE(dosTime, 10);
+    localHdr.writeUInt16LE(dosDate, 12);
+    localHdr.writeUInt32LE(crc, 14);
+    localHdr.writeUInt32LE(compData.length, 18);
+    localHdr.writeUInt32LE(data.length, 22);
+    localHdr.writeUInt16LE(nameBuf.length, 26);
+    localHdr.writeUInt16LE(0, 28);
+
+    localParts.push(localHdr, nameBuf, compData);
+
+    const centHdr = Buffer.alloc(46);
+    centHdr.writeUInt32LE(0x02014b50, 0);
+    centHdr.writeUInt16LE(20, 4);
+    centHdr.writeUInt16LE(20, 6);
+    centHdr.writeUInt16LE(0x0800, 8);
+    centHdr.writeUInt16LE(method, 10);
+    centHdr.writeUInt16LE(dosTime, 12);
+    centHdr.writeUInt16LE(dosDate, 14);
+    centHdr.writeUInt32LE(crc, 16);
+    centHdr.writeUInt32LE(compData.length, 20);
+    centHdr.writeUInt32LE(data.length, 24);
+    centHdr.writeUInt16LE(nameBuf.length, 28);
+    centHdr.writeUInt16LE(0, 30);
+    centHdr.writeUInt16LE(0, 32);
+    centHdr.writeUInt16LE(0, 34);
+    centHdr.writeUInt16LE(0, 36);
+    centHdr.writeUInt32LE(0, 38);
+    centHdr.writeUInt32LE(offset, 42);
+
+    centralParts.push(centHdr, nameBuf);
+    offset += localHdr.length + nameBuf.length + compData.length;
+  }
+
+  const centralSize = centralParts.reduce((s, b) => s + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, ...centralParts, eocd]);
+}
+
+function readZipEntryNames(buf) {
+  const eocdOffset = buf.length - 22;
+  if (eocdOffset < 0 || buf.readUInt32LE(eocdOffset) !== 0x06054b50) {
+    throw new Error('Invalid EOCD signature in generated ZIP');
+  }
+  const count = buf.readUInt16LE(eocdOffset + 8);
+  let ptr = buf.readUInt32LE(eocdOffset + 16);
+  const names = [];
+  for (let i = 0; i < count; i++) {
+    if (buf.readUInt32LE(ptr) !== 0x02014b50) throw new Error('Invalid Central Directory signature');
+    const method = buf.readUInt16LE(ptr + 10);
+    const crcExpected = buf.readUInt32LE(ptr + 16);
+    const compLen = buf.readUInt32LE(ptr + 20);
+    const uncompLen = buf.readUInt32LE(ptr + 24);
+    const nameLen = buf.readUInt16LE(ptr + 28);
+    const extraLen = buf.readUInt16LE(ptr + 30);
+    const commentLen = buf.readUInt16LE(ptr + 32);
+    const localOffset = buf.readUInt32LE(ptr + 42);
+    const name = buf.subarray(ptr + 46, ptr + 46 + nameLen).toString('utf8');
+
+    const lNameLen = buf.readUInt16LE(localOffset + 26);
+    const lExtraLen = buf.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    const compSlice = buf.subarray(dataStart, dataStart + compLen);
+    const raw = method === 8 ? zlib.inflateRawSync(compSlice) : compSlice;
+    if (raw.length !== uncompLen || crc32(raw) !== crcExpected) {
+      throw new Error(`ZIP integrity check failed for ${name}`);
+    }
+    names.push(name);
+    ptr += 46 + nameLen + extraLen + commentLen;
+  }
+  return names;
+}
+
+function inspectPng(filePath) {
+  if (!fs.existsSync(filePath)) return { exists: false };
+  const buf = fs.readFileSync(filePath);
+  if (buf.length < 26 || buf.readUInt32BE(0) !== 0x89504e47) return { exists: true, valid: false };
+  return {
+    exists: true,
+    valid: true,
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+    bitDepth: buf[24],
+    colorType: buf[25], // 2 = 24-bit RGB (no alpha), 6 = RGBA
+  };
+}
+
+function updateGumroadConfig(extSlug, productId, permalink) {
+  const popupPath = path.join(ROOT, extSlug, 'popup.js');
+  let src = fs.readFileSync(popupPath, 'utf8');
+  if (!productId || productId.length < 8) {
+    throw new Error(`Invalid Gumroad internal product_id: ${productId}`);
+  }
+  if (!/GUMROAD_PRODUCT_ID\s*=\s*['"][^'"]*['"]/.test(src)) {
+    throw new Error(`Could not find GUMROAD_PRODUCT_ID constant in ${extSlug}/popup.js`);
+  }
+  src = src.replace(
+    /const\s+GUMROAD_PRODUCT_ID\s*=\s*['"][^'"]*['"];/,
+    `const GUMROAD_PRODUCT_ID = '${productId}';`
+  );
+  if (permalink) {
+    src = src.replace(
+      /const\s+CHECKOUT_URL\s*=\s*['"][^'"]*['"];/,
+      `const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/${permalink}?wanted=true';`
+    );
+  }
+  fs.writeFileSync(popupPath, src, 'utf8');
+  console.log(`[UPDATED] ${extSlug}/popup.js -> GUMROAD_PRODUCT_ID='${productId}'${permalink ? `, permalink='${permalink}'` : ''}`);
+}
+
+function auditAndPackage(extCfg, { checkOnly = false } = {}) {
+  const { slug, engine, mode } = extCfg;
+  const dir = path.join(ROOT, slug);
+  const errors = [];
+  const warnings = [];
+
+  // 1. Manifest checks
+  const manifestPath = path.join(dir, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  if (manifest.manifest_version !== 3) errors.push('manifest_version must be 3');
+  if (!manifest.description || manifest.description.length > 132) {
+    errors.push(`description length ${manifest.description?.length} exceeds 132 chars`);
+  }
+  if (manifest.host_permissions?.length) errors.push('production manifest must NOT have host_permissions');
+  if (manifest.background) errors.push('production manifest must NOT have background service_worker');
+  if ((manifest.permissions || []).includes('tabs')) errors.push('production manifest must NOT request tabs permission');
+
+  // 2. JS syntax + clean staging marker check
+  for (const jsFile of ['popup.js', engine]) {
+    const full = path.join(dir, jsFile);
+    const code = fs.readFileSync(full, 'utf8');
+    if (code.includes('INJECTED ONLY IN TEMP STAGED COPY')) {
+      errors.push(`${jsFile} contains E2E staging injection marker!`);
+    }
+    try {
+      new vm.Script(code, { filename: `${slug}/${jsFile}` });
+    } catch (err) {
+      errors.push(`Syntax error in ${jsFile}: ${err.message}`);
+    }
+  }
+
+  // 3. Gumroad readiness check
+  const popupCode = fs.readFileSync(path.join(dir, 'popup.js'), 'utf8');
+  const pid = (popupCode.match(/GUMROAD_PRODUCT_ID\s*=\s*['"]([^'"]*)['"]/) || [])[1] ?? '';
+  const checkout = (popupCode.match(/CHECKOUT_URL\s*=\s*['"]([^'"]*)['"]/) || [])[1] ?? '';
+  if (!checkout.endsWith('?wanted=true')) {
+    errors.push(`CHECKOUT_URL must end with ?wanted=true (got ${checkout})`);
+  }
+  if (!pid) {
+    warnings.push('GUMROAD_PRODUCT_ID is empty (FREE-only until Gumroad product is created & set via --set-gumroad)');
+  }
+
+  // 4. Package icons & Store PNG assets
+  const iconSpecs = [
+    ['icon16.png', 16, 16],
+    ['icon48.png', 48, 48],
+    ['icon128.png', 128, 128],
+  ];
+  for (const [f, w, h] of iconSpecs) {
+    const info = inspectPng(path.join(dir, f));
+    if (!info.valid || info.width !== w || info.height !== h) {
+      errors.push(`${f} invalid dimensions (${info.width}x${info.height}, expected ${w}x${h})`);
+    }
+  }
+
+  const storeRgbSpecs = [
+    ['img/store_screenshot_1_1280x800.png', 1280, 800, true],
+    ['img/store_screenshot_2_1280x800.png', 1280, 800, true],
+    ['img/small_promo_440x280.png', 440, 280, true],
+    ['img/marquee_promo_1400x560.png', 1400, 560, true],
+    ['img/gumroad_cover_1280x720.png', 1280, 720, false],
+    ['img/gumroad_thumbnail_800x800.png', 800, 800, false],
+    ['img/store_icon_128x128.png', 128, 128, false],
+  ];
+  for (const [rel, w, h, mustBeRgbNoAlpha] of storeRgbSpecs) {
+    const info = inspectPng(path.join(dir, rel));
+    if (!info.valid || info.width !== w || info.height !== h) {
+      errors.push(`${rel} invalid (${info.width}x${info.height}, expected ${w}x${h})`);
+    } else if (mustBeRgbNoAlpha && info.colorType !== 2) {
+      errors.push(`${rel} must be 24-bit RGB without alpha (colorType=2), got colorType=${info.colorType}`);
+    }
+  }
+
+  // 5. Store-facing trademark hygiene check (manifest.json + popup.html + popup.js I18N + README.md)
+  for (const storeFacingFile of ['manifest.json', 'popup.html', 'popup.js', 'README.md']) {
+    const fullStorePath = path.join(dir, storeFacingFile);
+    if (!fs.existsSync(fullStorePath)) {
+      errors.push(`${storeFacingFile} missing`);
+      continue;
+    }
+    const text = fs.readFileSync(fullStorePath, 'utf8');
+    const brandHits = Array.from(new Set(text.match(BANNED_STORE_BRANDS_RE) || []));
+    if (brandHits.length > 0) {
+      errors.push(`${storeFacingFile} contains CWS-risky third-party brand names: ${brandHits.join(', ')}`);
+    }
+  }
+
+  // 6. Build deterministic 7-file root .zip + independent external reader check
+  const zipFiles = ['manifest.json', 'popup.html', 'popup.js', engine, 'icon16.png', 'icon48.png', 'icon128.png'];
+  let zipOut = null;
+  let zipBytes = 0;
+  if (errors.length === 0 && !checkOnly) {
+    const entries = zipFiles.map(f => ({
+      name: f,
+      data: fs.readFileSync(path.join(dir, f)),
+    }));
+    const zipBuf = buildZipBuffer(entries);
+    const verifiedNames = readZipEntryNames(zipBuf);
+    if (JSON.stringify(verifiedNames) !== JSON.stringify(zipFiles)) {
+      errors.push(`ZIP entry mismatch: ${verifiedNames.join(',')}`);
+    } else {
+      zipOut = path.join(dir, `${slug}.zip`);
+      fs.writeFileSync(zipOut, zipBuf);
+      zipBytes = zipBuf.length;
+      // Independent OS-level archive parser check (Python zipfile or BSD/Windows tar)
+      let extVerified = false;
+      for (const pyCmd of ['python3', 'python']) {
+        const pyRes = spawnSync(
+          pyCmd,
+          ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("|".join(z.namelist()))', zipOut],
+          { encoding: 'utf8' }
+        );
+        if (pyRes.status === 0) {
+          if (pyRes.stdout.trim() !== zipFiles.join('|')) {
+            errors.push(`External python zipfile namelist mismatch: ${pyRes.stdout.trim()}`);
+          }
+          extVerified = true;
+          break;
+        }
+      }
+      if (!extVerified) {
+        const tarRes = spawnSync('tar', ['-tf', zipOut], { encoding: 'utf8' });
+        if (tarRes.status === 0) {
+          const listed = tarRes.stdout.trim().split(/\r?\n/).map(s => s.trim());
+          if (JSON.stringify(listed) !== JSON.stringify(zipFiles)) {
+            errors.push(`External tar -tf namelist mismatch: ${listed.join(',')}`);
+          }
+          extVerified = true;
+        }
+      }
+      if (!extVerified) {
+        const unzipRes = spawnSync('unzip', ['-t', zipOut], { encoding: 'utf8' });
+        if (unzipRes.status === 0) extVerified = true;
+      }
+      if (!extVerified) {
+        errors.push('No external ZIP verifier available (python3/python/tar/unzip)');
+      }
+    }
+  }
+
+  return {
+    slug,
+    version: manifest.version,
+    mode,
+    gumroadReady: Boolean(pid),
+    gumroadProductId: pid || '(empty)',
+    zipPath: zipOut ? `${slug}/${slug}.zip` : '(not built)',
+    zipBytes,
+    errors,
+    warnings,
+  };
+}
+
+// --- CLI Entrypoint ---
+const args = process.argv.slice(2);
+const checkOnly = args.includes('--check-only');
+const setGumroadIdx = args.indexOf('--set-gumroad');
+const permalinkIdx = args.indexOf('--permalink');
+const positional = args.filter((a, i) => {
+  if (a.startsWith('--')) return false;
+  if (setGumroadIdx !== -1 && i === setGumroadIdx + 1) return false;
+  if (permalinkIdx !== -1 && i === permalinkIdx + 1) return false;
+  return true;
+});
+
+const targetSlugs = positional.length ? positional : EXTENSIONS.map(e => e.slug);
+const selected = EXTENSIONS.filter(e => targetSlugs.includes(e.slug));
+if (selected.length === 0) {
+  console.error(`Unknown extension(s): ${positional.join(', ')}`);
+  process.exit(1);
+}
+
+if (setGumroadIdx !== -1) {
+  if (selected.length !== 1) {
+    console.error('--set-gumroad requires specifying exactly ONE extension slug.');
+    process.exit(1);
+  }
+  const newPid = args[setGumroadIdx + 1];
+  const newPermalink = permalinkIdx !== -1 ? args[permalinkIdx + 1] : undefined;
+  updateGumroadConfig(selected[0].slug, newPid, newPermalink);
+}
+
+let anyError = false;
+console.log('=== auto-capital Store Release Readiness & Packaging ===');
+for (const cfg of selected) {
+  const res = auditAndPackage(cfg, { checkOnly });
+  const status = res.errors.length ? 'FAIL' : res.gumroadReady ? 'READY (PRO+STORE)' : 'READY (AWAITING GUMROAD ID)';
+  console.log(
+    `[${status}] ${res.slug} v${res.version} (${res.mode}) | Gumroad ID: ${res.gumroadProductId} | ZIP: ${res.zipPath}${res.zipBytes ? ` (${res.zipBytes} B)` : ''}`
+  );
+  for (const w of res.warnings) console.log(`   WARN: ${w}`);
+  for (const err of res.errors) {
+    anyError = true;
+    console.error(`   ERROR: ${err}`);
+  }
+}
+
+if (anyError) process.exit(1);

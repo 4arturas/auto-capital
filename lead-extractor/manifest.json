@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lead Extractor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Extract emails, phone numbers, and social profile links from any webpage to CSV or Excel with one click.",
   "permissions": ["activeTab", "scripting", "storage"],
   "icons": {

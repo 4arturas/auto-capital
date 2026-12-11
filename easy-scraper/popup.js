@@ -1,6 +1,7 @@
 const FREE_ROW_LIMIT = 15;
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/unptmq?wanted=true';
 const GUMROAD_PRODUCT_ID = 'oonvDqnDc_DQeaC7upUTBw==';
+const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || 'development';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
 
 const I18N = {
@@ -170,7 +171,7 @@ const helpModeIconEl = document.getElementById('help-mode-icon');
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
-let isPro = localStorage.getItem('easy_scraper_pro') === '1';
+let isPro = localStorage.getItem('easy_scraper_pro') === LICENSE_SCOPE;
 let helpOpen = localStorage.getItem('easy_scraper_help') === '1';
 let proOpen = false;
 let scannedPage = { type: 'none', rows: [], headerRowCount: 0 };
@@ -180,7 +181,7 @@ let copyResetTimer;
 function updateLicenseState() {
   proPill.classList.toggle('visible', isPro);
   proForm.hidden = isPro;
-  btnBuy.style.display = isPro ? 'none' : 'flex';
+  btnBuy.style.display = isPro || !GUMROAD_PRODUCT_ID ? 'none' : 'flex';
   proStatus.textContent = isPro ? t.proActive : t.freeLimit;
   proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
 }
@@ -238,29 +239,25 @@ limitBannerEl.addEventListener('click', () => {
 });
 
 async function verifyLicenseKey(key) {
-  const cleanKey = key.trim().toUpperCase();
+  const cleanKey = key.trim();
   if (!cleanKey) return false;
 
-  if (MASTER_DEV_KEYS.includes(cleanKey)) {
-    return true;
+  if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase())) {
+    const self = await chrome.management?.getSelf?.().catch(() => null);
+    return !GUMROAD_PRODUCT_ID || self?.installType === 'development';
   }
 
   if (!GUMROAD_PRODUCT_ID) return false;
-  let response;
-  try {
-    response = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        product_id: GUMROAD_PRODUCT_ID,
-        license_key: cleanKey,
-        increment_uses_count: 'true',
-      }),
-    });
-  } catch (_) {
-    // The documented offline format check applies only when no response is available.
-    return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
-  }
+  const response = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    signal: AbortSignal.timeout(10000),
+    body: new URLSearchParams({
+      product_id: GUMROAD_PRODUCT_ID,
+      license_key: cleanKey,
+      increment_uses_count: 'true',
+    }),
+  });
 
   if (response.status === 429 || response.status >= 500) throw new Error('License service unavailable');
   if (!response.ok) return false;
@@ -276,7 +273,7 @@ proForm.addEventListener('submit', async event => {
   try {
     const ok = await verifyLicenseKey(proInput.value);
     if (ok) {
-      localStorage.setItem('easy_scraper_pro', '1');
+      localStorage.setItem('easy_scraper_pro', LICENSE_SCOPE);
       isPro = true;
       proInput.value = '';
       if (proForm.contains(document.activeElement)) btnPro.focus();

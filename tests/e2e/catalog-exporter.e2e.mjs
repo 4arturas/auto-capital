@@ -8,6 +8,24 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
+const origLaunchPersistent = chromium.launchPersistentContext.bind(chromium);
+chromium.launchPersistentContext = async (userDataDir, opts = {}) => {
+  let ctx;
+  try {
+    ctx = await origLaunchPersistent(userDataDir, opts);
+  } catch (err) {
+    if (opts.channel === 'chromium' && /Executable doesn't exist/i.test(String(err?.message || ''))) {
+      console.log('Info: bundled chromium missing, falling back to channel=msedge');
+      ctx = await origLaunchPersistent(userDataDir, { ...opts, channel: 'msedge' });
+    } else {
+      throw err;
+    }
+  }
+  const origClose = ctx.close.bind(ctx);
+  ctx.close = () => Promise.race([origClose(), new Promise(resolve => setTimeout(resolve, 4000))]);
+  return ctx;
+};
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '../..');
@@ -492,6 +510,7 @@ async function main() {
     ];
 
     for (const target of liveTargets) {
+      await new Promise(r => setTimeout(r, 2200));
       const live = await context.newPage();
       try {
         const resp = await live.goto(target.url, { waitUntil: 'domcontentloaded', timeout: 60000 });

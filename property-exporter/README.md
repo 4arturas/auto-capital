@@ -89,7 +89,7 @@ HOW TO USE:
 4. `listings to excel` (17 chars, 3 words)
 5. `property scraper` (16 chars, 2 words)
 6. `housing price csv` (17 chars, 3 words)
-7. `realtor comps tool` (18 chars, 3 words)
+7. `home comps tool` (15 chars, 3 words)
 
 *(Total: 7 phrases, max 22 chars/phrase, 20 words total - strictly within Microsoft Partner Center limits.)*
 

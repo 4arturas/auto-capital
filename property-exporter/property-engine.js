@@ -8,9 +8,10 @@
   const UNIT_END = String.raw`(?![\p{L}\d])`;
   const RENT_PERIOD = String.raw`(?:\s*(?:\/\s*)?(?:monthly|weekly|pcm)\b|\s*(?:\/\s*|per\s+)(?:month|week|mo|wk)\b)`;
   const HAS_RENT_PERIOD = new RegExp(RENT_PERIOD, 'i');
-  const SCALED_AMOUNT = String.raw`${AMOUNT}(?:\s*[km]\b)?`;
+  const HSP = String.raw`[^\S\r\n]`;
+  const SCALED_AMOUNT = String.raw`${AMOUNT}(?:${HSP}*[km]\b)?`;
   const PRICE_TOKEN = new RegExp(
-    String.raw`(?:(${CURRENCY})\s*(${SCALED_AMOUNT})|(?<![\d.,+\-\u2212])(${SCALED_AMOUNT})\s*(${CURRENCY}))${RENT_PERIOD}?`,
+    String.raw`(?:(${CURRENCY})${HSP}*(${SCALED_AMOUNT})|(?<![\d.,+\-\u2212])(${SCALED_AMOUNT})${HSP}*(${CURRENCY})(?!${HSP}*\d))${RENT_PERIOD}?`,
     'giu'
   );
   const PER_AREA = new RegExp(String.raw`^\s*(?:\/\s*|per\s+)(?:${UNIT})${UNIT_END}`, 'iu');

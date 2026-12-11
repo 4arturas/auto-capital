@@ -5,13 +5,31 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  createReporter, openPopup, reloadPopup, getExtensionId, downloadCsv,
+  chromium, createReporter, openPopup, reloadPopup, getExtensionId, downloadCsv,
   parseCsvRows, startHttpServer, assertCellHygiene, isAbsoluteUrl, runSuite,
 } from './lib/harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
 const extSrc = path.join(repoRoot, 'property-exporter');
+
+const origLaunchPersistent = chromium.launchPersistentContext.bind(chromium);
+chromium.launchPersistentContext = async (userDataDir, opts = {}) => {
+  let ctx;
+  try {
+    ctx = await origLaunchPersistent(userDataDir, opts);
+  } catch (err) {
+    if (opts.channel === 'chromium' && /Executable doesn't exist/i.test(String(err?.message || ''))) {
+      console.log('Info: bundled chromium missing, falling back to channel=msedge');
+      ctx = await origLaunchPersistent(userDataDir, { ...opts, channel: 'msedge' });
+    } else {
+      throw err;
+    }
+  }
+  const origClose = ctx.close.bind(ctx);
+  ctx.close = () => Promise.race([origClose(), new Promise(resolve => setTimeout(resolve, 4000))]);
+  return ctx;
+};
 
 const { log, check, must, summary } = createReporter();
 

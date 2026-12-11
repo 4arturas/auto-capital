@@ -116,6 +116,19 @@ test('extracts encoded email recipients, full phone numbers and canonical profil
   assert.deepEqual(result.counts, { emails: 2, phones: 3, socials: 1, total: 6 });
 });
 
+test('extracts full multi-group international phone numbers without truncating or absorbing trailing prose', async t => {
+  const result = await scrape(t, `
+    <div>UK desk: +44 20 7946 0958</div>
+    <div>LT landline: +370 5 212 3456 - 24/7 support</div>
+    <div>FR office: +33 1 42 68 53 00. 2026 copyright</div>
+    <div>DE support: +49 (0) 30 123456-0</div>
+  `);
+  assert.deepEqual(
+    result.leads.filter(r => r[0] === 'Phone').map(r => r[1]),
+    ['+44 20 7946 0958', '+370 5 212 3456', '+33 1 42 68 53 00', '+49 (0) 30 123456-0']
+  );
+});
+
 test('keeps spreadsheet cells as text and preserves CSV quoting and TSV column structure', async t => {
   const page = await popup(t, [row('+12025550148', 'Phone', '  @Reception'), row('mail@leads.test', 'Email', '"Sales,\tteam"')]);
   assert.equal(await downloadCsv(page), '\uFEFF' + header.join(',') + '\r\n' +

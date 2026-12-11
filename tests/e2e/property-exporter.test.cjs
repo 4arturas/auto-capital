@@ -87,6 +87,28 @@ test('reads grouped metric area and skips the unit price before the total', asyn
   ]);
 });
 
+test('does not glue a preceding postal code across a newline to the dollar sign of the next line price', async t => {
+  const page = await fixture(t);
+  const listings = await scan(page, `
+    <article class="property-card">
+      <a href="/homedetails/742-evergreen-terrace/10091_zpid/">
+        <address>742 Evergreen Terrace, Austin, TX 78701</address>
+      </a>
+      <div class="price">$540,000</div>
+      <ul><li>3 bds</li><li>2 ba</li><li>1,800 sqft</li></ul>
+    </article>`);
+  assert.equal(listings.length, 1);
+  assert.deepEqual(listings[0].slice(0, 7), [
+    'Sale',
+    '742 Evergreen Terrace, Austin, TX 78701',
+    '$540,000',
+    '3',
+    '2',
+    '1800 sqft',
+    '$300/sqft',
+  ]);
+});
+
 test('does not pull a separate area into the price or lose an attached currency code', async t => {
   const page = await fixture(t);
   const listings = await scan(page, `
