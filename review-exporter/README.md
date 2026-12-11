@@ -10,6 +10,14 @@ echo "Sekmingai sukurtas: $(pwd)/review-exporter.zip"
 
 ---
 
+## Local checks and PRO configuration
+
+From the repository root, run `node --test tests/e2e/review-exporter.test.cjs` with Playwright and Microsoft Edge installed. The fixtures do not use live storefronts or Gumroad.
+
+Set `GUMROAD_PRODUCT_ID` to the product's internal ID before offering PRO purchases. While it is empty, the checkout button stays hidden and development activation is local only. Once configured, PRO activation requires a confirmed Gumroad purchase; a network failure does not unlock it. Development activation does not carry over to the configured product.
+
+The exporter reads reviews on the current page and accepts ratings on a 1-to-5 scale. PRO users can save reviews across pages; a failed write leaves the previously saved list intact.
+
 ## 1. `manifest.json` Description (`<= 132` chars - 118 chars)
 
 ```text

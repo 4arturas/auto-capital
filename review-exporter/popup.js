@@ -3,6 +3,7 @@ const FREE_REVIEW_LIMIT = 15;
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/review-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = '';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
+const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || 'development';
 
 const CSV_HEADER = ['Rating', 'Title', 'Review Text', 'Author', 'Date', 'Verified', 'Product / Variant', 'Source URL'];
 
@@ -23,6 +24,10 @@ const I18N = {
     freeLimit: 'Free limit: 15 reviews / export',
     proActive: '✓ PRO Unlocked (Unlimited + Multi-Page)',
     invalidKey: 'Invalid license key',
+    verifyError: 'Could not activate PRO. Retry in a moment.',
+    saveError: 'Could not save changes to the review list.',
+    loadError: 'Could not load the saved review list.',
+    copyError: 'Could not copy reviews.',
     buyBtn: '🔓 Unlock Unlimited — €9.99',
   },
   lt: {
@@ -36,6 +41,10 @@ const I18N = {
     freeLimit: 'Nemokamai: iki 15 atsiliepimų',
     proActive: '✓ PRO aktyvuotas (Neribota + Sąrašas)',
     invalidKey: 'Neteisingas licencijos raktas',
+    verifyError: 'Nepavyko aktyvuoti PRO. Bandykite dar kartą.',
+    saveError: 'Nepavyko išsaugoti sąrašo pakeitimų.',
+    loadError: 'Nepavyko įkelti išsaugoto sąrašo.',
+    copyError: 'Nepavyko nukopijuoti atsiliepimų.',
     buyBtn: '🔓 Atrakinti neribotai — €9.99',
   },
   de: {
@@ -49,6 +58,10 @@ const I18N = {
     freeLimit: 'Gratis-Limit: 15 Bewertungen',
     proActive: '✓ PRO Aktiviert (Unbegrenzt)',
     invalidKey: 'Ungültiger Lizenzschlüssel',
+    verifyError: 'PRO konnte nicht aktiviert werden. Bitte erneut versuchen.',
+    saveError: 'Änderungen an der Bewertungsliste konnten nicht gespeichert werden.',
+    loadError: 'Die gespeicherte Bewertungsliste konnte nicht geladen werden.',
+    copyError: 'Bewertungen konnten nicht kopiert werden.',
     buyBtn: '🔓 Unbegrenzt freischalten — €9.99',
   },
   es: {
@@ -62,6 +75,10 @@ const I18N = {
     freeLimit: 'Límite gratis: 15 reseñas',
     proActive: '✓ PRO Activado (Ilimitado)',
     invalidKey: 'Clave no válida',
+    verifyError: 'No se pudo activar PRO. Inténtalo de nuevo.',
+    saveError: 'No se pudieron guardar los cambios en la lista.',
+    loadError: 'No se pudo cargar la lista guardada.',
+    copyError: 'No se pudieron copiar las reseñas.',
     buyBtn: '🔓 Desbloquear ilimitado — €9.99',
   },
   fr: {
@@ -75,6 +92,10 @@ const I18N = {
     freeLimit: 'Limite gratuite : 15 avis',
     proActive: '✓ PRO Activé (Illimité)',
     invalidKey: 'Clé invalide',
+    verifyError: 'Impossible d’activer PRO. Réessayez dans un instant.',
+    saveError: 'Impossible d’enregistrer les modifications de la liste.',
+    loadError: 'Impossible de charger la liste enregistrée.',
+    copyError: 'Impossible de copier les avis.',
     buyBtn: '🔓 Débloquer illimité — €9.99',
   },
   pl: {
@@ -88,6 +109,10 @@ const I18N = {
     freeLimit: 'Limit darmowy: 15 opinii',
     proActive: '✓ PRO Aktywne (Bez limitu)',
     invalidKey: 'Nieprawidłowy klucz',
+    verifyError: 'Nie udało się aktywować PRO. Spróbuj ponownie.',
+    saveError: 'Nie udało się zapisać zmian na liście.',
+    loadError: 'Nie udało się wczytać zapisanej listy.',
+    copyError: 'Nie udało się skopiować opinii.',
     buyBtn: '🔓 Odblokuj bez limitu — €9.99',
   },
 };
@@ -120,6 +145,7 @@ const proInput = document.getElementById('pro-input');
 const btnVerify = document.getElementById('btn-verify');
 const btnBuy = document.getElementById('btn-buy');
 const proStatus = document.getElementById('pro-status');
+const actionStatus = document.getElementById('action-status');
 const helpPanel = document.getElementById('help-panel');
 const copyIcon = document.getElementById('copy-icon');
 
@@ -132,18 +158,25 @@ document.getElementById('help-append').textContent = t.appendDesc;
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
-let isPro = localStorage.getItem('review_exporter_pro') === '1';
+let isPro = false;
 let helpOpen = localStorage.getItem('review_exporter_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
 let pageReviews = [];
 let savedReviews = [];
+let ready = false;
+let storageReady = false;
+let savingReviews = false;
 
-function mergeUniqueReviews(listA, listB) {
+function mergeUniqueReviews(listA, listB = []) {
   const map = new Map();
-  for (const row of [...listA, ...listB]) {
-    const key = `${row[1]}::${String(row[4] || '').toLowerCase()}::${String(row[3] || '').slice(0, 90).toLowerCase()}`;
-    if (!map.has(key)) map.set(key, row);
+  for (const list of [listA, listB]) {
+    for (const row of list) {
+      if (!Array.isArray(row) || row.length !== CSV_HEADER.length + 1) continue;
+      const key = JSON.stringify([row[1], row[2], row[3], row[4], row[5], row[7]]);
+      const match = map.get(key);
+      if (!match || (match[6] !== 'Yes' && row[6] === 'Yes')) map.set(key, row);
+    }
   }
   return Array.from(map.values());
 }
@@ -155,17 +188,17 @@ function getSourcePool() {
   return pageReviews;
 }
 
-function getFilteredReviews() {
-  const pool = getSourcePool();
+function getFilteredReviews(pool = getSourcePool()) {
   if (activeFilter === 'all') return pool;
   return pool.filter(r => r[0] === activeFilter);
 }
 
 function updateUIState() {
+  if (!ready) return;
   proPill.classList.toggle('visible', isPro);
-  btnBuy.style.display = isPro ? 'none' : 'flex';
-  proStatus.textContent = isPro ? t.proActive : t.freeLimit;
-  proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
+  btnBuy.hidden = isPro || !GUMROAD_PRODUCT_ID;
+  btnAppend.disabled = isPro && (!storageReady || savingReviews || !pageReviews.length);
+  btnClear.disabled = !storageReady || savingReviews;
 
   const pool = getSourcePool();
   cntLowEl.textContent = String(pool.filter(r => r[0] === 'Low').length);
@@ -182,7 +215,7 @@ function updateUIState() {
     btnClear.classList.remove('visible');
   }
 
-  const filtered = getFilteredReviews();
+  const filtered = getFilteredReviews(pool);
   const totalFiltered = filtered.length;
 
   if (totalFiltered === 0) {
@@ -232,7 +265,7 @@ filterBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     activeFilter = btn.dataset.filter || 'all';
     filterBtns.forEach(b => b.classList.toggle('active', b === btn));
-    updateUIState(); 
+    updateUIState();
   });
 });
 
@@ -256,7 +289,7 @@ limitBannerEl.addEventListener('click', () => {
   proInput.focus();
 });
 
-btnAppend.addEventListener('click', async () => {
+btnAppend.addEventListener('click', () => {
   if (!isPro) {
     proOpen = true;
     helpOpen = false;
@@ -264,69 +297,70 @@ btnAppend.addEventListener('click', async () => {
     proInput.focus();
     return;
   }
-  if (!pageReviews.length) return;
-  savedReviews = mergeUniqueReviews(savedReviews, pageReviews);
-  try {
-    await chrome.storage.local.set({ review_exporter_saved: savedReviews });
-  } catch (_) {}
-  updateUIState();
+  if (pageReviews.length) return saveReviews(mergeUniqueReviews(savedReviews, pageReviews));
 });
 
-btnClear.addEventListener('click', async () => {
-  savedReviews = [];
-  try {
-    await chrome.storage.local.remove('review_exporter_saved');
-  } catch (_) {}
-  updateUIState();
-});
+btnClear.addEventListener('click', () => saveReviews([]));
 
-async function verifyLicenseKey(key, isRevalidation = false) {
-  const cleanKey = key.trim().toUpperCase();
+async function saveReviews(next) {
+  if (!isPro || !storageReady || savingReviews) return;
+  savingReviews = true;
+  actionStatus.textContent = '';
+  updateUIState();
+  try {
+    if (next.length) await chrome.storage.local.set({ review_exporter_saved: next });
+    else await chrome.storage.local.remove('review_exporter_saved');
+    savedReviews = next;
+  } catch (_) {
+    actionStatus.textContent = t.saveError;
+  } finally {
+    savingReviews = false;
+    updateUIState();
+  }
+}
+
+async function verifyLicenseKey(key) {
+  const cleanKey = key.trim();
   if (!cleanKey) return false;
+  if (!GUMROAD_PRODUCT_ID) return MASTER_DEV_KEYS.includes(cleanKey.toUpperCase());
 
-  if (MASTER_DEV_KEYS.includes(cleanKey)) {
-    return true;
-  }
-
-  if (GUMROAD_PRODUCT_ID) {
-    try {
-      const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          product_id: GUMROAD_PRODUCT_ID,
-          license_key: cleanKey,
-          increment_uses_count: isRevalidation ? 'false' : 'true',
-        }),
-      });
-      const json = await resp.json();
-      return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
-    } catch (_) {
-      // Fallback to format check only when offline or blocked by firewall
-    }
-  }
-
-  return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
+  const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      product_id: GUMROAD_PRODUCT_ID,
+      license_key: cleanKey,
+      increment_uses_count: 'true',
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (resp.status >= 500 || resp.status === 429) throw new Error('License service unavailable');
+  const { success, purchase } = await resp.json();
+  return resp.ok && success === true && Boolean(purchase && typeof purchase === 'object' &&
+    !Array.isArray(purchase) && !purchase.refunded && !purchase.chargebacked);
 }
 
 async function handleVerify() {
+  if (!ready || isPro || btnVerify.disabled) return;
   btnVerify.disabled = true;
   try {
     const ok = await verifyLicenseKey(proInput.value);
     if (ok) {
+      await chrome.storage.local.set({ review_exporter_pro: LICENSE_SCOPE });
       isPro = true;
-      localStorage.setItem('review_exporter_pro', '1');
-      try {
-        await chrome.storage.local.set({ review_exporter_pro: true });
-      } catch (_) {}
       proInput.value = '';
+      proStatus.textContent = t.proActive;
+      proStatus.style.color = '#10b981';
       updateUIState();
     } else {
       proStatus.textContent = t.invalidKey;
       proStatus.style.color = '#ef4444';
     }
+  } catch (_) {
+    proStatus.textContent = t.verifyError;
+    proStatus.style.color = '#ef4444';
   } finally {
-    btnVerify.disabled = false;
+    btnVerify.disabled = isPro;
   }
 }
 
@@ -376,21 +410,18 @@ function toTsv(rows) {
 async function loadSavedStateAndScan() {
   try {
     const store = await chrome.storage.local.get(['review_exporter_saved', 'review_exporter_pro']);
-    if (store?.review_exporter_pro && !isPro) {
-      isPro = true;
-      localStorage.setItem('review_exporter_pro', '1');
-    }
+    isPro = store?.review_exporter_pro === LICENSE_SCOPE;
     if (Array.isArray(store?.review_exporter_saved)) {
-      savedReviews = store.review_exporter_saved;
+      savedReviews = mergeUniqueReviews(store.review_exporter_saved);
     }
-  } catch (_) {}
+    storageReady = true;
+  } catch (_) {
+    actionStatus.textContent = t.loadError;
+  }
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id) {
-      updateUIState();
-      return;
-    }
+    if (!tab?.id) return;
 
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -398,10 +429,15 @@ async function loadSavedStateAndScan() {
     });
 
     const data = results?.[0]?.result;
-    pageReviews = Array.isArray(data?.reviews) ? data.reviews : [];
-    updateUIState();
+    if (Array.isArray(data?.reviews)) pageReviews = mergeUniqueReviews(data.reviews);
   } catch (_) {
+    // Protected browser tabs cannot be scanned; saved reviews are still available.
     pageReviews = [];
+  } finally {
+    ready = true;
+    btnVerify.disabled = isPro;
+    proStatus.textContent = isPro ? t.proActive : t.freeLimit;
+    proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
     updateUIState();
   }
 }
@@ -426,7 +462,13 @@ btnCsv.addEventListener('click', () => {
 btnCopy.addEventListener('click', async () => {
   const rowsToExport = getExportRows();
   if (rowsToExport.length <= 1) return;
-  await navigator.clipboard.writeText(toTsv(rowsToExport));
+  if (actionStatus.textContent === t.copyError) actionStatus.textContent = '';
+  try {
+    await navigator.clipboard.writeText(toTsv(rowsToExport));
+  } catch (_) {
+    actionStatus.textContent = t.copyError;
+    return;
+  }
   copyIcon.innerHTML = CHECK_SVG;
   copyIcon.style.stroke = '#10b981';
 

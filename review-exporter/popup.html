@@ -289,11 +289,13 @@
       font-size: 11px;
       font-weight: 800;
     }
+    .btn-buy[hidden] { display: none; }
     .pro-status {
       font-size: 10px;
       text-align: center;
       color: #94a3b8;
     }
+    .action-status:not(:empty) { margin-top: 6px; color: #ef4444; }
 
     .help-panel {
       display: none;
@@ -368,13 +370,13 @@
   </div>
 </div>
 
-<div class="limit-banner" id="limit-banner">
+<button type="button" class="limit-banner" id="limit-banner">
   <span id="limit-text">🔒 +0</span>
   <span>PRO →</span>
-</div>
+</button>
 
 <div class="actions">
-  <button class="btn-csv" id="btn-csv">
+  <button class="btn-csv" id="btn-csv" disabled>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
       <polyline points="7 10 12 15 17 10"/>
@@ -383,7 +385,7 @@
     <span>CSV</span>
   </button>
 
-  <button class="btn-copy" id="btn-copy">
+  <button class="btn-copy" id="btn-copy" disabled>
     <svg id="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="9" y="9" width="13" height="13" rx="2"/>
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
@@ -393,7 +395,7 @@
 </div>
 
 <div class="list-bar">
-  <button class="btn-append" id="btn-append">
+  <button class="btn-append" id="btn-append" disabled>
     <span id="append-label">+ List (0)</span>
   </button>
   <button class="btn-clear" id="btn-clear">
@@ -403,14 +405,15 @@
     </svg>
   </button>
 </div>
+<div class="pro-status action-status" id="action-status" role="status"></div>
 
 <div class="pro-panel" id="pro-panel">
   <div class="pro-input-row">
     <input type="text" class="pro-input" id="pro-input" placeholder="XXXXXXXX-XXXX-XXXX-XXXX" spellcheck="false">
-    <button class="btn-verify" id="btn-verify">✓</button>
+    <button class="btn-verify" id="btn-verify" disabled>✓</button>
   </div>
-  <a href="#" target="_blank" class="btn-buy" id="btn-buy">🔓 Unlock Unlimited — €9.99</a>
-  <div class="pro-status" id="pro-status"></div>
+  <a href="#" target="_blank" class="btn-buy" id="btn-buy" hidden>🔓 Unlock Unlimited — €9.99</a>
+  <div class="pro-status" id="pro-status" role="status"></div>
 </div>
 
 <div class="help-panel" id="help-panel">
