@@ -3,6 +3,7 @@ const FREE_ITEM_LIMIT = 15;
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/catalog-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = '';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
+const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || 'development';
 
 const CSV_HEADER = [
   'Title',
@@ -33,6 +34,7 @@ const I18N = {
     freeLimit: 'Free limit: 15 products / export',
     proActive: '✓ PRO Unlocked (Unlimited + Multi-Page)',
     invalidKey: 'Invalid license key',
+    verifyError: 'Could not activate PRO. Retry in a moment.',
     buyBtn: '🔓 Unlock Unlimited — €9.99',
     partialScan: 'Partial scan: safety cap reached (2,000 rows)',
     storageError: 'Storage error: could not update saved items',
@@ -54,6 +56,7 @@ const I18N = {
     freeLimit: 'Nemokamai: iki 15 prekių',
     proActive: '✓ PRO aktyvuotas (Neribota + Katalogas)',
     invalidKey: 'Neteisingas licencijos raktas',
+    verifyError: 'Nepavyko aktyvuoti PRO. Bandykite dar kartą.',
     buyBtn: '🔓 Atrakinti neribotai — €9.99',
     partialScan: 'Dalinis nuskaitymas: pasiekta 2000 eilučių saugos riba',
     storageError: 'Saugyklos klaida: nepavyko atnaujinti sąrašo',
@@ -75,6 +78,7 @@ const I18N = {
     freeLimit: 'Gratis-Limit: 15 Produkte',
     proActive: '✓ PRO Aktiviert (Unbegrenzt)',
     invalidKey: 'Ungültiger Lizenzschlüssel',
+    verifyError: 'PRO konnte nicht aktiviert werden. Bitte erneut versuchen.',
     buyBtn: '🔓 Unbegrenzt freischalten — €9.99',
     partialScan: 'Teilscan: Sicherheitslimit erreicht (2.000 Zeilen)',
     storageError: 'Speicherfehler: Liste nicht aktualisiert',
@@ -96,6 +100,7 @@ const I18N = {
     freeLimit: 'Límite gratis: 15 productos',
     proActive: '✓ PRO Activado (Ilimitado)',
     invalidKey: 'Clave no válida',
+    verifyError: 'No se pudo activar PRO. Inténtalo de nuevo.',
     buyBtn: '🔓 Desbloquear ilimitado — €9.99',
     partialScan: 'Escaneo parcial: límite de seguridad (2000 filas)',
     storageError: 'Error de almacenamiento al actualizar la lista',
@@ -117,6 +122,7 @@ const I18N = {
     freeLimit: 'Limite gratuite : 15 produits',
     proActive: '✓ PRO Activé (Illimité)',
     invalidKey: 'Clé invalide',
+    verifyError: 'Impossible d’activer PRO. Réessayez dans un instant.',
     buyBtn: '🔓 Débloquer illimité — €9.99',
     partialScan: 'Analyse partielle : limite atteinte (2 000 lignes)',
     storageError: 'Erreur de stockage : liste non mise à jour',
@@ -138,6 +144,7 @@ const I18N = {
     freeLimit: 'Limit darmowy: 15 produktów',
     proActive: '✓ PRO Aktywne (Bez limitu)',
     invalidKey: 'Nieprawidłowy klucz',
+    verifyError: 'Nie udało się aktywować PRO. Spróbuj ponownie.',
     buyBtn: '🔓 Odblokuj bez limitu — €9.99',
     partialScan: 'Skan częściowy: limit bezpieczeństwa (2000 wierszy)',
     storageError: 'Błąd pamięci: nie zaktualizowano listy',
@@ -196,7 +203,7 @@ btnClear.setAttribute('aria-label', t.ariaClear);
 btnVerify.setAttribute('aria-label', t.ariaVerify);
 proInput.setAttribute('aria-label', t.ariaKeyInput);
 
-let isPro = localStorage.getItem('catalog_exporter_pro') === '1';
+let isPro = false;
 let helpOpen = localStorage.getItem('catalog_exporter_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
@@ -289,7 +296,7 @@ function getFilteredItems() {
 
 function updateUIState() {
   proPill.classList.toggle('visible', isPro);
-  btnBuy.style.display = isPro ? 'none' : 'flex';
+  btnBuy.style.display = isPro || !GUMROAD_PRODUCT_ID ? 'none' : 'flex';
   proStatus.textContent = isPro ? t.proActive : t.freeLimit;
   proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
   renderStatusBanner();
@@ -416,59 +423,46 @@ btnClear.addEventListener('click', async () => {
   }
 });
 
-async function verifyLicenseKey(key, isRevalidation = false) {
-  const cleanKey = String(key || '').trim().toUpperCase();
+async function verifyLicenseKey(key) {
+  const cleanKey = String(key || '').trim();
   if (!cleanKey) return false;
-  if (MASTER_DEV_KEYS.includes(cleanKey)) {
-    return true;
-  }
+  if (!GUMROAD_PRODUCT_ID) return MASTER_DEV_KEYS.includes(cleanKey.toUpperCase());
 
-  if (!GUMROAD_PRODUCT_ID) {
-    return false;
-  }
-
-  let resp;
-  try {
-    resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        product_id: GUMROAD_PRODUCT_ID,
-        license_key: cleanKey,
-        increment_uses_count: isRevalidation ? 'false' : 'true',
-      }),
-    });
-  } catch (_) {
-    // Fallback to format check only when fetch itself rejects (offline / network blocked)
-    return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
-  }
-
-  try {
-    const json = await resp.json();
-    return Boolean(json && json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
-  } catch (_) {
-    return false;
-  }
+  const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      product_id: GUMROAD_PRODUCT_ID,
+      license_key: cleanKey,
+      increment_uses_count: 'true',
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (resp.status >= 500 || resp.status === 429) throw new Error('License service unavailable');
+  const { success, purchase } = await resp.json();
+  return resp.ok && success === true && Boolean(purchase && typeof purchase === 'object' &&
+    !Array.isArray(purchase) && !purchase.refunded && !purchase.chargebacked);
 }
 
 async function handleVerify() {
+  if (isPro || btnVerify.disabled) return;
   btnVerify.disabled = true;
   try {
     const ok = await verifyLicenseKey(proInput.value);
     if (ok) {
+      await chrome.storage.local.set({ catalog_exporter_pro: LICENSE_SCOPE });
       isPro = true;
-      localStorage.setItem('catalog_exporter_pro', '1');
-      try {
-        await chrome.storage.local.set({ catalog_exporter_pro: true });
-      } catch (_) {}
       proInput.value = '';
       updateUIState();
     } else {
       proStatus.textContent = t.invalidKey;
       proStatus.style.color = '#ef4444';
     }
+  } catch (_) {
+    proStatus.textContent = t.verifyError;
+    proStatus.style.color = '#ef4444';
   } finally {
-    btnVerify.disabled = false;
+    btnVerify.disabled = isPro;
   }
 }
 
@@ -518,10 +512,7 @@ function toTsv(rows) {
 async function loadSavedStateAndScan() {
   try {
     const store = await chrome.storage.local.get(['catalog_exporter_saved', 'catalog_exporter_pro']);
-    if (store?.catalog_exporter_pro && !isPro) {
-      isPro = true;
-      localStorage.setItem('catalog_exporter_pro', '1');
-    }
+    isPro = store?.catalog_exporter_pro === LICENSE_SCOPE;
     if (Array.isArray(store?.catalog_exporter_saved)) {
       savedItems = store.catalog_exporter_saved;
     }

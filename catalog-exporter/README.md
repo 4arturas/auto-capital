@@ -8,6 +8,12 @@ powershell.exe -NoProfile -Command "Compress-Archive -Path manifest.json,popup.h
 echo "Sekmingai sukurtas: $(pwd)/catalog-exporter.zip"
 ```
 
+Regression tests (from the repo root, Edge, no network):
+
+```bash
+node --test tests/e2e/catalog-exporter.test.cjs
+```
+
 ---
 
 ## 1. `manifest.json` Description (`<= 132` chars - 108 chars)
