@@ -4,9 +4,26 @@
     return text.replace(/\s+/g, ' ').trim();
   }
 
+  function isVisible(el) {
+    return el.getClientRects().length > 0 &&
+      (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ??
+        getComputedStyle(el).visibility === 'visible');
+  }
+
+  function extractUrl(link) {
+    const href = link?.getAttribute('href')?.trim();
+    if (!href || href.startsWith('#')) return '';
+    try {
+      const url = new URL(href, document.baseURI);
+      return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   // --- 1. Google Search organic results (Anchor-outwards resilient approach) ---
-  function isGoogleSearch() {
-    return /google\.[a-z.]+\/search/i.test(window.location.href);
+  function isGoogleSearch({ hostname, pathname }) {
+    return /^(?:www\.)?google\.(?:com|[a-z]{2}|(?:co|com)\.[a-z]{2})$/.test(hostname) && pathname === '/search';
   }
 
   function extractGoogleSearch() {
@@ -25,18 +42,8 @@
       const linkEl = h3.closest('a[href]') || h3.parentElement?.querySelector('a[href]') || h3.querySelector('a[href]');
       if (!linkEl) return;
 
-      const rawHref = linkEl.getAttribute('href') || linkEl.href || '';
-      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) return;
-
-      // Resolve relative URLs if needed
-      let url = rawHref;
-      try {
-        url = new URL(rawHref, window.location.origin).href;
-      } catch (_) {}
-
-      // Skip internal Google search navigation links
-      if (/google\.[a-z.]+\/search/i.test(url)) return;
-      if (seenUrls.has(url)) return;
+      const url = extractUrl(linkEl);
+      if (!url || isGoogleSearch(new URL(url)) || seenUrls.has(url)) return;
       seenUrls.add(url);
 
       // Walk up to the result card container to extract description snippet
@@ -63,113 +70,141 @@
     return rows.length > 1 ? rows : null;
   }
 
+  function textWithoutTables(el) {
+    if (el.matches('table, script, style, template')) return '';
+    const display = getComputedStyle(el).display;
+    if (display !== 'contents' && !isVisible(el)) return '';
+    if (el.matches('br')) return ' ';
+    const text = display !== 'contents' && !el.querySelector('table') ? el.innerText :
+      Array.from(el.childNodes, node => {
+        if (node.nodeType === Node.ELEMENT_NODE) return textWithoutTables(node);
+        return node.nodeType === Node.TEXT_NODE ? node.textContent : '';
+      }).join('');
+    return display === 'contents' || display.startsWith('inline') ? text : ` ${text} `;
+  }
+
   // --- 2. Standard table extraction (Wikipedia, Yahoo Finance, etc.) ---
-  function extractTables() {
-    // Skip tiny layout tables (like Google's top sitelinks or footer pagination)
-    const tables = Array.from(document.querySelectorAll('table')).filter(t => {
-      const trs = t.querySelectorAll('tr');
-      return trs.length >= 3 && t.offsetHeight > 0;
-    });
+  function readTable(table) {
+    const rows = [];
+    let headerRowCount = 0;
+    let width = 0;
+    let group;
+    let spanEnds = [];
+    let leadingHeaders = true;
+    const sourceRows = Array.from(table.rows).filter(row => row.getClientRects().length > 0);
 
-    const allRows = [];
-    tables.forEach(table => {
-      const rows = table.querySelectorAll('tr');
-      rows.forEach(tr => {
-        const cells = tr.querySelectorAll('td, th');
-        const row = [];
-        cells.forEach(cell => {
-          row.push(cleanText(cell.textContent));
-        });
-        if (row.some(cell => cell.length > 0)) {
-          allRows.push(row);
+    sourceRows.forEach((sourceRow, index) => {
+      if (sourceRow.parentElement !== group) {
+        group = sourceRow.parentElement;
+        spanEnds = [];
+      }
+      const cells = Array.from(sourceRow.cells);
+      const visible = isVisible(sourceRow);
+      const row = [];
+      let column = 0;
+      for (const cell of cells) {
+        while (spanEnds[column] > index) column++;
+        const end = column + cell.colSpan;
+        row[column] = visible ? cleanText(textWithoutTables(cell)) : '';
+        row.length = end;
+        // A zero rowspan extends to the end of its row group, not the table.
+        const spanEnd = cell.rowSpan === 0 ? Infinity : index + cell.rowSpan;
+        for (; column < end; column++) {
+          spanEnds[column] = Math.max(spanEnds[column] || 0, spanEnd);
         }
-      });
+      }
+      if (!row.some(Boolean)) return;
+
+      const header = group === table.tHead ||
+        (!table.tHead && leadingHeaders && cells.every(cell => cell.matches('th:not([scope="row" i], [scope="rowgroup" i])')));
+      if (header) headerRowCount++;
+      else leadingHeaders = false;
+      rows.push(row);
+      width = Math.max(width, row.length);
     });
 
-    return allRows;
+    return { rows, headerRowCount, width };
+  }
+
+  function extractTable() {
+    let best;
+    let largest = 0;
+    for (const table of document.querySelectorAll('table')) {
+      if (table.parentElement.closest('table') || !isVisible(table)) continue;
+      const candidate = readTable(table);
+      const dataCount = candidate.rows.length - candidate.headerRowCount;
+      if (dataCount <= largest || (candidate.rows.length < 3 && !candidate.headerRowCount)) continue;
+      best = candidate;
+      largest = dataCount;
+    }
+    if (!best) return null;
+    return {
+      rows: best.rows.map(row => Array.from({ length: best.width }, (_, column) => row[column] ?? '')),
+      headerRowCount: best.headerRowCount,
+    };
   }
 
   // --- 3. General repeating list fallback (e-commerce, directories, blogs) ---
-  function detectRepeatingContainers() {
-    const selectors = [
-      '.product-card', '.item-card', '.result-item', '.search-result',
-      'article', '.card', '.list-item', '.entry', '.post',
-      '[class*="product-"]', '[class*="item-"]', '[class*="card-"]'
-    ];
+  function extractLists() {
+    const selectors = ['.product-card', '.item-card', '.result-item', '.search-result',
+      'article', '.card', '.list-item', '.entry', '.post'];
+    const chrome = 'nav, header, footer, aside, [role="navigation"]';
+    const eligible = el => !el.closest(chrome) && isVisible(el);
+    let best = [];
+    function consider(group, minimum) {
+      if (group.length < minimum || group.length <= best.length) return;
+      const rows = group.map(extractListRow).filter(Boolean);
+      if (rows.length >= minimum && rows.length > best.length) best = rows;
+    }
 
     for (const selector of selectors) {
-      const elements = Array.from(document.querySelectorAll(selector)).filter(el => el.offsetHeight > 0);
-      if (elements.length >= 3) {
-        return elements;
+      const groups = new Map();
+      for (const el of document.querySelectorAll(selector)) {
+        if (!eligible(el)) continue;
+        const parent = el.parentElement;
+        if (!groups.has(parent)) groups.set(parent, []);
+        groups.get(parent).push(el);
       }
+      for (const group of groups.values()) consider(group, 3);
+      if (best.length) return best;
     }
 
-    const lists = document.querySelectorAll('ul, ol');
-    for (const list of lists) {
-      const items = Array.from(list.querySelectorAll(':scope > li')).filter(el => el.offsetHeight > 0);
-      if (items.length >= 4) {
-        return items;
-      }
+    for (const list of document.querySelectorAll('ul, ol')) {
+      if (eligible(list)) consider(Array.from(list.querySelectorAll(':scope > li')).filter(eligible), 4);
     }
-
-    return null;
+    return best;
   }
 
-  function extractFromContainers(containers) {
-    const rows = [['Title', 'Link', 'Details']];
-    containers.forEach(container => {
-      const headerEl = container.querySelector('h1, h2, h3, h4, h5, h6');
-      const linkEl = (headerEl && (headerEl.closest('a[href]') || headerEl.querySelector('a[href]'))) || container.querySelector('a[href]');
-      const title = headerEl ? cleanText(headerEl.textContent) : cleanText(linkEl?.textContent || '');
+  const amountPattern = String.raw`(?:\d{1,3}(?:[., \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d{2})?`;
+  const pricePattern = new RegExp(String.raw`[$€£]\s*${amountPattern}(?![\d.,]\d|\d)|(?<![\d.,])${amountPattern}\s*[$€£]`);
 
-      let link = '';
-      if (linkEl) {
-        try {
-          link = new URL(linkEl.getAttribute('href'), window.location.origin).href;
-        } catch (_) {
-          link = cleanText(linkEl.getAttribute('href') || '');
-        }
-      }
+  function extractListRow(container) {
+    const headerEl = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6')).find(isVisible);
+    const linkEl = [headerEl?.closest('a[href]'), headerEl?.querySelector('a[href]')].find(el => el && isVisible(el)) ||
+      Array.from(container.querySelectorAll('a[href]')).find(isVisible);
+    const title = cleanText(headerEl?.innerText || linkEl?.innerText || (container.matches('li') ? container.innerText : ''));
+    const link = extractUrl(linkEl);
+    if (!title && !link) return null;
 
-      const detailsParts = [];
-      const priceMatch = container.textContent.match(/(?:\$|€|£)\s*[\d,]+(?:\.\d{2})?|[\d,]+[.,]\d{2}\s*(?:€|\$|£)/);
-      if (priceMatch) detailsParts.push(cleanText(priceMatch[0]));
-
-      const descEl = container.querySelector('p, .description, .details');
-      if (descEl && (!headerEl || !headerEl.contains(descEl))) {
-        const descText = cleanText(descEl.textContent);
-        if (descText && !detailsParts.includes(descText)) {
-          detailsParts.push(descText);
-        }
-      }
-
-      if (title || link) {
-        rows.push([title, link, detailsParts.join(' | ')]);
-      }
-    });
-    return rows.length > 1 ? rows : [];
+    const price = cleanText(container.innerText.match(pricePattern)?.[0]);
+    const descEl = Array.from(container.querySelectorAll('p, .description, .details'))
+      .find(el => isVisible(el) && !headerEl?.contains(el));
+    const description = cleanText(descEl?.innerText);
+    const details = [price, description !== price ? description : ''].filter(Boolean).join(' | ');
+    return [title, link, details];
   }
 
   // --- Dispatch: Google Search -> Tables -> Repeating Lists ---
-  if (isGoogleSearch()) {
+  if (isGoogleSearch(window.location)) {
     const googleRows = extractGoogleSearch();
-    if (googleRows && googleRows.length > 1) {
-      return { type: 'google_search', rows: googleRows };
-    }
+    if (googleRows) return { type: 'google_search', rows: googleRows, headerRowCount: 1 };
   }
 
-  const tableRows = extractTables();
-  if (tableRows.length > 0) {
-    return { type: 'table', rows: tableRows };
-  }
+  const table = extractTable();
+  if (table) return { type: 'table', ...table };
 
-  const containers = detectRepeatingContainers();
-  if (containers) {
-    const listRows = extractFromContainers(containers);
-    if (listRows.length > 1) {
-      return { type: 'list', rows: listRows };
-    }
-  }
+  const listRows = extractLists();
+  if (listRows.length) return { type: 'list', rows: [['Title', 'Link', 'Details'], ...listRows], headerRowCount: 1 };
 
-  return { type: 'none', rows: [] };
+  return { type: 'none', rows: [], headerRowCount: 0 };
 })();

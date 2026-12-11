@@ -8,7 +8,15 @@ powershell.exe -NoProfile -Command "Compress-Archive -Path manifest.json,popup.h
 echo "✅ Sėkmingai sukurtas: $(pwd)/easy-scraper.zip"
 ```
 
-Description
+## Manifest description
+
+Extract tables, search results, and lists to CSV with one click.
+
+## Store SEO title
+
+Easy Scraper — Export Tables & Search Results
+
+## Store description
 ````
 Easy Scraper is a fast, lightweight, and privacy-first browser extension that extracts HTML tables, Google Search organic results, and repeating web lists into clean CSV files or Excel-ready clipboard data with a single click.
 
@@ -19,8 +27,8 @@ KEY FEATURES:
 • 1-Click CSV Download: Export extracted rows directly to a UTF-8 CSV file compatible with Microsoft Excel, Google Sheets, LibreOffice, and databases.
 • 1-Click Copy to Clipboard: Copy structured data in TSV format and paste (Ctrl+V) straight into Excel, Google Sheets, or Notion without downloading files.
 • Minimalist Icon-First Dark UI: Distraction-free interface with an optional built-in legend supporting English, Lithuanian, German, Spanish, French, and Polish.
-• 100% Local & Private: All data extraction runs locally inside your browser when you click the extension icon. No external servers, no tracking, no analytics, and no account required.
-• Generous Free Tier & Optional Lifetime PRO: Export up to 15 rows per click for free forever, or unlock unlimited row exports anytime with a one-time Lifetime PRO license key.
+• Local and private: Page data stays in your browser. No tracking or analytics. Optional PRO activation sends your license key to Gumroad.
+• Free and PRO exports: Export up to 15 data rows per click. Table headers don't count toward that limit. A one-time Lifetime PRO license unlocks unlimited rows.
 
 HOW TO USE:
 1. Open any webpage containing a table, search results, or a list of items.
@@ -29,7 +37,24 @@ HOW TO USE:
 
 ````
 
-Gumroad Description
+## Chrome privacy practices
+
+Single purpose: Export tables, search results, and lists from the current page to CSV or the clipboard.
+
+- `activeTab`: Allows access to the active tab only when you open the extension.
+- `scripting`: Runs the bundled scraper locally on the active page.
+
+## Microsoft Edge search terms
+
+- table to csv
+- export web table
+- scrape search results
+- copy page data
+- list to csv
+- csv exporter
+- web data scraper
+
+## Gumroad description
 ````
 Unlock UNLIMITED row exports in Easy Scraper (Chrome & Edge Extension) with a one-time Lifetime PRO License Key.
 
@@ -46,7 +71,22 @@ HOW TO ACTIVATE:
 3. Paste your License Key and click "✓".
 ````
 
-Privacy Policy (GitHub Gist: https://gist.github.com/4arturas/cff4b3bd941edb11fdb123b51dd20b01)
+## Gumroad summary
+
+A one-time Lifetime PRO key removes the 15-data-row export limit in Easy Scraper for Chrome and Edge.
+
+## Gumroad content note
+
+```text
+Thank you for upgrading to Easy Scraper PRO!
+1. Open Easy Scraper in Chrome or Edge.
+2. Click the key icon in the top-right corner.
+3. Paste your license key and click "Verify license".
+```
+
+## Privacy policy
+
+GitHub Gist: https://gist.github.com/4arturas/cff4b3bd941edb11fdb123b51dd20b01
 ````markdown
 # Privacy Policy for Easy Scraper
 
@@ -55,7 +95,7 @@ Privacy Policy (GitHub Gist: https://gist.github.com/4arturas/cff4b3bd941edb11fd
 Easy Scraper ("the Extension") is developed by Silent Software.
 
 ## 1. Data Collection and Usage
-Easy Scraper operates **100% locally** within your web browser. We **do not** collect, store, transmit, or share any personal data, browsing history, or website content on any external servers.
+Easy Scraper reads and exports page content locally in your browser. It does not send page content or browsing history to any server. The only external service the extension contacts is Gumroad when you ask it to verify a PRO license key.
 
 ## 2. Permissions
 - **activeTab**: Used solely to access the currently open tab when you explicitly click the Extension icon.
@@ -65,9 +105,20 @@ Easy Scraper operates **100% locally** within your web browser. We **do not** co
 If you choose to activate an optional PRO license key, the license key you enter is sent directly to Gumroad's license verification API (`api.gumroad.com`) solely to validate your purchase. No browsing or page data is ever transmitted.
 
 ## 4. Third-Party Sharing
-No user or browsing data is ever sold, tracked, or transferred to third parties.
+We do not sell user data or share page content or browsing history. Gumroad receives your license key and the product ID only for the optional verification described above.
 ````
+
+## Extraction and regression tests
+
+When table mode finds more than one eligible table, it exports the one with the most visible data rows. Ties go to the first table on the page. It skips nested tables and leaves blank slots for the covered parts of merged cells.
+
+With Node.js, Playwright, and Microsoft Edge available, run from the repository root:
+
+```powershell
+node --test tests\e2e\easy-scraper.test.cjs
+```
+
+The tests use synthetic pages and mock the Gumroad API. Increase the manifest version before uploading an updated ZIP to a store.
 
 Microsoft:
 https://partner.microsoft.com/en-us/dashboard/microsoftedge/113c6a7b-1968-4d32-8b1a-64e3e7203862/packages
-

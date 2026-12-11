@@ -15,6 +15,12 @@ const I18N = {
     freeLimit: 'Free limit: 15 rows / export',
     proActive: '✓ PRO Unlocked (Unlimited rows)',
     invalidKey: 'Invalid license key',
+    verifyError: 'Could not verify the license. Try again.',
+    copyError: 'Could not copy to clipboard.',
+    help: 'Help',
+    licenseKey: 'License key',
+    verify: 'Verify license',
+    upgrade: count => `Unlock ${count} more ${count === 1 ? 'row' : 'rows'} with PRO`,
     buyBtn: '🔓 Unlock Unlimited — €9.99',
   },
   lt: {
@@ -28,6 +34,12 @@ const I18N = {
     freeLimit: 'Nemokamai: iki 15 eilučių',
     proActive: '✓ PRO aktyvuotas (Neribota)',
     invalidKey: 'Neteisingas licencijos raktas',
+    verifyError: 'Nepavyko patikrinti licencijos. Bandykite dar kartą.',
+    copyError: 'Nepavyko nukopijuoti į iškarpinę.',
+    help: 'Pagalba',
+    licenseKey: 'Licencijos raktas',
+    verify: 'Patikrinti licenciją',
+    upgrade: count => `Atrakinti daugiau eilučių su PRO (+${count})`,
     buyBtn: '🔓 Atrakinti neribotai — €9.99',
   },
   de: {
@@ -41,6 +53,12 @@ const I18N = {
     freeLimit: 'Gratis-Limit: 15 Zeilen',
     proActive: '✓ PRO Aktiviert (Unbegrenzt)',
     invalidKey: 'Ungültiger Lizenzschlüssel',
+    verifyError: 'Lizenzprüfung fehlgeschlagen. Bitte erneut versuchen.',
+    copyError: 'Kopieren in die Zwischenablage fehlgeschlagen.',
+    help: 'Hilfe',
+    licenseKey: 'Lizenzschlüssel',
+    verify: 'Lizenz prüfen',
+    upgrade: count => `Weitere Zeilen mit PRO freischalten (+${count})`,
     buyBtn: '🔓 Unbegrenzt freischalten — €9.99',
   },
   es: {
@@ -54,6 +72,12 @@ const I18N = {
     freeLimit: 'Límite gratis: 15 filas',
     proActive: '✓ PRO Activado (Ilimitado)',
     invalidKey: 'Clave no válida',
+    verifyError: 'No se pudo verificar la licencia. Inténtalo de nuevo.',
+    copyError: 'No se pudo copiar al portapapeles.',
+    help: 'Ayuda',
+    licenseKey: 'Clave de licencia',
+    verify: 'Verificar licencia',
+    upgrade: count => `Desbloquear más filas con PRO (+${count})`,
     buyBtn: '🔓 Desbloquear ilimitado — €9.99',
   },
   fr: {
@@ -67,6 +91,12 @@ const I18N = {
     freeLimit: 'Limite gratuite : 15 lignes',
     proActive: '✓ PRO Activé (Illimité)',
     invalidKey: 'Clé invalide',
+    verifyError: 'Impossible de vérifier la licence. Réessayez.',
+    copyError: 'Impossible de copier dans le presse-papiers.',
+    help: 'Aide',
+    licenseKey: 'Clé de licence',
+    verify: 'Vérifier la licence',
+    upgrade: count => `Débloquer plus de lignes avec PRO (+${count})`,
     buyBtn: '🔓 Débloquer illimité — €9.99',
   },
   pl: {
@@ -80,6 +110,12 @@ const I18N = {
     freeLimit: 'Limit darmowy: 15 wierszy',
     proActive: '✓ PRO Aktywne (Bez limitu)',
     invalidKey: 'Nieprawidłowy klucz',
+    verifyError: 'Nie udało się sprawdzić licencji. Spróbuj ponownie.',
+    copyError: 'Nie udało się skopiować do schowka.',
+    help: 'Pomoc',
+    licenseKey: 'Klucz licencyjny',
+    verify: 'Sprawdź licencję',
+    upgrade: count => `Odblokuj więcej wierszy z PRO (+${count})`,
     buyBtn: '🔓 Odblokuj bez limitu — €9.99',
   },
 };
@@ -96,6 +132,7 @@ const CHECK_SVG = `<polyline points="20 6 9 17 4 12"/>`;
 
 const langCode = (navigator.language || 'en').slice(0, 2).toLowerCase();
 const t = I18N[langCode] || I18N.en;
+document.documentElement.lang = I18N[langCode] ? langCode : 'en';
 
 const rowCountEl = document.getElementById('row-count');
 const rowTotalEl = document.getElementById('row-total');
@@ -108,12 +145,21 @@ const btnHelp = document.getElementById('btn-help');
 const btnPro = document.getElementById('btn-pro');
 const proPill = document.getElementById('pro-pill');
 const proPanel = document.getElementById('pro-panel');
+const proForm = document.getElementById('pro-form');
 const proInput = document.getElementById('pro-input');
 const btnVerify = document.getElementById('btn-verify');
 const btnBuy = document.getElementById('btn-buy');
 const proStatus = document.getElementById('pro-status');
 const helpPanel = document.getElementById('help-panel');
 const copyIcon = document.getElementById('copy-icon');
+const copyStatus = document.getElementById('copy-status');
+
+btnCsv.setAttribute('aria-label', t.csvDesc);
+btnCopy.setAttribute('aria-label', t.copyDesc);
+btnHelp.setAttribute('aria-label', t.help);
+btnPro.setAttribute('aria-label', t.licenseKey);
+proInput.setAttribute('aria-label', t.licenseKey);
+btnVerify.setAttribute('aria-label', t.verify);
 
 document.getElementById('help-rows').textContent = t.rows;
 document.getElementById('help-csv').textContent = t.csvDesc;
@@ -127,45 +173,37 @@ btnBuy.textContent = t.buyBtn;
 let isPro = localStorage.getItem('easy_scraper_pro') === '1';
 let helpOpen = localStorage.getItem('easy_scraper_help') === '1';
 let proOpen = false;
-let extractedRows = [];
+let scannedPage = { type: 'none', rows: [], headerRowCount: 0 };
+let copying = false;
+let copyResetTimer;
 
-function updateUIState() {
+function updateLicenseState() {
   proPill.classList.toggle('visible', isPro);
+  proForm.hidden = isPro;
   btnBuy.style.display = isPro ? 'none' : 'flex';
   proStatus.textContent = isPro ? t.proActive : t.freeLimit;
   proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
+}
 
-  const totalDataRows = Math.max(0, extractedRows.length - 1);
-  if (extractedRows.length === 0) {
-    rowCountEl.textContent = '0';
-    rowTotalEl.textContent = '';
-    limitBannerEl.classList.remove('visible');
-    btnCsv.disabled = true;
-    btnCopy.disabled = true;
-    return;
-  }
-
-  btnCsv.disabled = false;
-  btnCopy.disabled = false;
-
-  if (!isPro && totalDataRows > FREE_ROW_LIMIT) {
-    rowCountEl.textContent = FREE_ROW_LIMIT;
-    rowTotalEl.textContent = `/ ${totalDataRows}`;
-    const lockedCount = totalDataRows - FREE_ROW_LIMIT;
+function updateExportState() {
+  const { rows, headerRowCount } = scannedPage;
+  const totalDataRows = rows.length - headerRowCount;
+  const lockedCount = isPro ? 0 : Math.max(0, totalDataRows - FREE_ROW_LIMIT);
+  rowCountEl.textContent = totalDataRows - lockedCount;
+  rowTotalEl.textContent = lockedCount ? `/ ${totalDataRows}` : '';
+  btnCsv.disabled = totalDataRows === 0;
+  btnCopy.disabled = copying || totalDataRows === 0;
+  limitBannerEl.classList.toggle('visible', lockedCount > 0);
+  if (lockedCount) {
     limitTextEl.textContent = `🔒 +${lockedCount}`;
-    limitBannerEl.classList.add('visible');
-  } else {
-    rowCountEl.textContent = totalDataRows || extractedRows.length;
-    rowTotalEl.textContent = '';
-    limitBannerEl.classList.remove('visible');
+    limitBannerEl.setAttribute('aria-label', t.upgrade(lockedCount));
   }
 }
 
 function getExportRows() {
-  if (isPro || extractedRows.length <= FREE_ROW_LIMIT + 1) {
-    return extractedRows;
-  }
-  return extractedRows.slice(0, FREE_ROW_LIMIT + 1);
+  const { rows, headerRowCount } = scannedPage;
+  if (rows.length === headerRowCount) return [];
+  return isPro ? rows : rows.slice(0, headerRowCount + FREE_ROW_LIMIT);
 }
 
 function syncPanels() {
@@ -173,6 +211,9 @@ function syncPanels() {
   btnHelp.classList.toggle('active', helpOpen);
   proPanel.classList.toggle('visible', proOpen);
   btnPro.classList.toggle('active', proOpen);
+  btnHelp.setAttribute('aria-expanded', String(helpOpen));
+  btnPro.setAttribute('aria-expanded', String(proOpen));
+  limitBannerEl.setAttribute('aria-expanded', String(proOpen));
 }
 syncPanels();
 
@@ -196,7 +237,7 @@ limitBannerEl.addEventListener('click', () => {
   proInput.focus();
 });
 
-async function verifyLicenseKey(key, isRevalidation = false) {
+async function verifyLicenseKey(key) {
   const cleanKey = key.trim().toUpperCase();
   if (!cleanKey) return false;
 
@@ -204,55 +245,67 @@ async function verifyLicenseKey(key, isRevalidation = false) {
     return true;
   }
 
-  if (GUMROAD_PRODUCT_ID) {
-    try {
-      const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          product_id: GUMROAD_PRODUCT_ID,
-          license_key: cleanKey,
-          increment_uses_count: isRevalidation ? 'false' : 'true',
-        }),
-      });
-      const json = await resp.json();
-      return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
-    } catch (_) {
-      // Fallback to format check only when offline or blocked by firewall
-    }
+  if (!GUMROAD_PRODUCT_ID) return false;
+  let response;
+  try {
+    response = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        product_id: GUMROAD_PRODUCT_ID,
+        license_key: cleanKey,
+        increment_uses_count: 'true',
+      }),
+    });
+  } catch (_) {
+    // The documented offline format check applies only when no response is available.
+    return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
   }
 
-  return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
+  if (response.status === 429 || response.status >= 500) throw new Error('License service unavailable');
+  if (!response.ok) return false;
+  const { success, purchase } = await response.json();
+  return success === true && !!purchase && typeof purchase === 'object' &&
+    !Array.isArray(purchase) && !purchase.refunded && !purchase.chargebacked;
 }
 
-async function handleVerify() {
+proForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (isPro || btnVerify.disabled) return;
   btnVerify.disabled = true;
   try {
     const ok = await verifyLicenseKey(proInput.value);
     if (ok) {
-      isPro = true;
       localStorage.setItem('easy_scraper_pro', '1');
+      isPro = true;
       proInput.value = '';
-      updateUIState();
+      if (proForm.contains(document.activeElement)) btnPro.focus();
+      updateLicenseState();
+      updateExportState();
     } else {
       proStatus.textContent = t.invalidKey;
       proStatus.style.color = '#ef4444';
     }
+  } catch (_) {
+    proStatus.textContent = t.verifyError;
+    proStatus.style.color = '#ef4444';
   } finally {
     btnVerify.disabled = false;
   }
-}
-
-btnVerify.addEventListener('click', handleVerify);
-proInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') handleVerify();
 });
+
+function sanitizeExportCell(cell) {
+  const text = String(cell ?? '');
+  if (/^[+-]\d+(?:[.,]\d+)?$/.test(text)) return text;
+  const leading = text.match(/^[\s\p{Cc}\p{Cf}]*/u)[0];
+  return /[\t\r\n]/.test(leading) || /^[=+\-@＝＋－＠]/.test(text.slice(leading.length)) ? `'${text}` : text;
+}
 
 function toCsv(rows) {
   return rows
       .map(row =>
           row.map(cell => {
-            const str = String(cell ?? '').replace(/"/g, '""');
+            const str = sanitizeExportCell(cell).replace(/"/g, '""');
             return /[",\n\r]/.test(str) ? `"${str}"` : str;
           }).join(',')
       )
@@ -261,38 +314,35 @@ function toCsv(rows) {
 
 function toTsv(rows) {
   return rows
-      .map(row => row.map(cell => String(cell ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t'))
+      .map(row => row.map(cell => {
+        const text = sanitizeExportCell(cell).replace(/[\t\r\n\u0085\u2028\u2029]+/g, ' ');
+        return text.trimStart().startsWith('"') ? `'${text}` : text;
+      }).join('\t'))
       .join('\n');
 }
 
 async function scanActivePage() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id) return;
-
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      files: ['scraper-engine.js'],
-    });
-
-    const data = results?.[0]?.result;
-    const type = data?.type || 'none';
-    const modeLabel = t[`mode_${type}`] || t.mode_none;
-    const modeSvg = MODE_SVGS[type] || MODE_SVGS.none;
-
-    modeBadgeEl.innerHTML = modeSvg;
-    helpModeIconEl.innerHTML = modeSvg;
-    helpModeEl.textContent = modeLabel;
-
-    extractedRows = Array.isArray(data?.rows) ? data.rows : [];
-    updateUIState();
+    if (Number.isInteger(tab?.id)) {
+      const [injection] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['scraper-engine.js'],
+      });
+      const { type, rows, headerRowCount } = injection?.result || {};
+      if (Object.hasOwn(MODE_SVGS, type) && Array.isArray(rows) &&
+          Number.isInteger(headerRowCount) && headerRowCount >= 0 && headerRowCount <= rows.length) {
+        scannedPage = { type, rows, headerRowCount };
+      }
+    }
   } catch (_) {
-    modeBadgeEl.innerHTML = MODE_SVGS.none;
-    helpModeIconEl.innerHTML = MODE_SVGS.none;
-    helpModeEl.textContent = t.mode_none;
-    extractedRows = [];
-    updateUIState();
+    // Protected browser tabs cannot be scanned.
   }
+  const modeSvg = MODE_SVGS[scannedPage.type] || MODE_SVGS.none;
+  modeBadgeEl.innerHTML = modeSvg;
+  helpModeIconEl.innerHTML = modeSvg;
+  helpModeEl.textContent = t[`mode_${scannedPage.type}`] || t.mode_none;
+  updateExportState();
 }
 
 btnCsv.addEventListener('click', () => {
@@ -314,15 +364,29 @@ btnCsv.addEventListener('click', () => {
 
 btnCopy.addEventListener('click', async () => {
   const rowsToExport = getExportRows();
-  if (!rowsToExport.length) return;
-  await navigator.clipboard.writeText(toTsv(rowsToExport));
-  copyIcon.innerHTML = CHECK_SVG;
-  copyIcon.style.stroke = '#10b981';
-
-  setTimeout(() => {
-    copyIcon.innerHTML = COPY_SVG;
-    copyIcon.style.stroke = 'currentColor';
-  }, 1200);
+  if (!rowsToExport.length || copying) return;
+  copying = true;
+  btnCopy.disabled = true;
+  copyStatus.textContent = '';
+  clearTimeout(copyResetTimer);
+  resetCopyIcon();
+  try {
+    await navigator.clipboard.writeText(toTsv(rowsToExport));
+    copyIcon.innerHTML = CHECK_SVG;
+    copyIcon.style.stroke = '#10b981';
+    copyResetTimer = setTimeout(resetCopyIcon, 1200);
+  } catch (_) {
+    copyStatus.textContent = t.copyError;
+  } finally {
+    copying = false;
+    btnCopy.disabled = false;
+  }
 });
 
+function resetCopyIcon() {
+  copyIcon.innerHTML = COPY_SVG;
+  copyIcon.style.stroke = 'currentColor';
+}
+
+updateLicenseState();
 scanActivePage();
