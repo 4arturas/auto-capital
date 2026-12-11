@@ -2,6 +2,8 @@
 
 Šis dokumentas yra pagrindinis instrukcijų šaltinis DI agentams (įskaitant `opencode` CLI) ir kūrėjui, dirbantiems su **`auto-capital`** monorepo projektu.
 
+Baigęs užduotį, papildyk atitinkamą šio failo skiltį, jei radai patikrintą taisyklę, kuri pravers kitam darbui. Įtrauk pakeitimą į užduoties `git push`, jei siuntimas į GitHub sutartas.
+
 **Naujos žinios:** užduoties pabaigoje šiame faile įrašyk patikrintą faktą ar sprendimą, kuris padės atliekant panašias užduotis. Atnaujink esamą taisyklę, jei ji paseno. Jei atsirado ką įrašyti, įkelk `AGENTS.md` pakeitimą į GitHub; jei ne, failo nekeisk.
 
 > **Einamosios užduotys `opencode` agentui:**
@@ -80,7 +82,8 @@ MV3 ir UI pavyzdžiai yra `easy-scraper` aplanke; naujai licencijos patikrai tai
 3. **Naujos PRO aktyvacijos patikra** (pavyzdys: `review-exporter\popup.js`):
    - Užklausą į `https://api.gumroad.com/v2/licenses/verify` siųsk iš `popup.js`. Prieš publikuodamas patikrink tikrą aktyvavimą su produkcinio `manifest.json` leidimais, nes testinės MV3 kopijos leidimai platesni.
    - Aktyvuok tik gavęs sėkmingą HTTP atsakymą, `success === true` ir `purchase` objektą be `refunded` / `chargebacked`. Tinklo klaidos, netinkamas atsakymas ir rakto formatas pirkimo nepatvirtina. Išsaugotą aktyvaciją susiek su konkrečiu produkto ID.
-   - Kol produkto ID nenustatytas, slėpk pirkimo mygtuką. Bandomosios aktyvacijos galioja tik nesukonfigūruotame režime; įvedus produkto ID, ankstesnis testinis aktyvavimas nebegalioja.
+   - Kol produkto ID nenustatytas, slėpk pirkimo mygtuką. Įvedus produkto ID, neperkelk nesukonfigūruoto režimo bandomosios aktyvacijos į klientų režimą.
+   - Jei reikia bandomojo rakto su sukonfigūruotu produktu, kaip `lead-extractor`, leisk jį tik išpakuotame kūrėjo plėtinyje: `chrome.management.getSelf()` grąžina `installType === 'development'` be papildomo `management` leidimo. Parduotuvės pakete naudok įprastą Gumroad patikrą.
 
 ### 2.5. `.zip` pakavimas parduotuvėms
 Chrome ir Edge parduotuvės reikalauja, kad `manifest.json` gulėtų **pačioje `.zip` archyvo šaknyje** (be tėvinio aplanko, be `img/`, `README.md`, `.git`, `.iml` ar `tst.txt`). Kiekvieno plėtinio `README.md` viršuje turi būti iš IntelliJ paleidžiamas (`▶ Run`) `bash` blokas:
@@ -98,16 +101,16 @@ echo "✅ Sėkmingai sukurtas: $(pwd)/<ext-folder>.zip"
 3. **Saugomi naršyklės puslapiai:** `chrome://`, `edge://`, `about:`, `view-source:` ir pačiuose Chrome Web Store / Edge Add-ons puslapiuose naršyklė blokuoja skriptų injekciją. Visus `chrome.scripting.executeScript` ir `chrome.tabs.sendMessage` kvietimus apgaubk `try/catch` ir parodyk neutralią neaktyvią UI būseną be klaidų konsolėje.
 4. **Perteklinių leidimų vengimas:** jei plėtinys jau įkrauna `content.js` per `content_scripts`, jam **nereikia** `"scripting"` leidimo. Kiekvienas nereikalingas leidimas prailgina parduotuvių patikrą.
 5. **Tarptautinis CSV / Excel eksportas:** generuojant CSV privaloma pradžioje pridėti UTF-8 BOM simbolį (`'\uFEFF'`) ir naudoti `\r\n` eilučių pabaigas (kad Microsoft Excel neiškraipytų `ąčęėįšųūž`, `äöüß`, `ąćęłńóśźż` raidžių), o kopijavimui į iškarpinę naudoti TSV (`\t`) formatą tiesioginiam `Ctrl+V` įklijavimui į Excel ar Google Sheets.
+   - Puslapio tekstą, kurį skaičiuoklė gali suprasti kaip formulę, neutralizuok abiejuose formatuose prieš CSV kabučių ar TSV skirtukų tvarkymą. Telefono numeris su `+` yra tekstas, ne skaičius; pavyzdys: `lead-extractor/popup.js`.
 6. **Finansinių duomenų eksporto taisyklės (išmokta per `order-exporter` code review, commit `818fbf0`):**
    - Neatpažinto statuso niekada nepriskirk `Paid` — grąžink `Unknown` (filtras `Paid` = tik `Paid` / `Delivered`).
    - Sumas parsink griežtai (`parseMoney`): netinkamas grupavimas (`$1,2,3`) ar procentai (`20%`) -> `null`, o ne atspėtas skaičius; `$` / `kr` valiuta imama iš valiutos stulpelio.
    - Lentelėje `total` stulpelį rink tik iš stulpelių, kurių neužėmė kiti laukai (ID, mokesčiai, pristatymas); statusą imk tik iš statuso stulpelio.
    - Deduplikacijos ir Multi-Page sujungimo raktai privalo turėti valiutą; kitos valiutos mokesčius / pristatymą atmesk.
    - Nuorodas (`invoiceUrl`) priimk tik `http(s)` be kredencialų; PDF nuoroda turi pirmenybę.
-   - `chrome.storage.local` rašyk **prieš** keisdamas atminties būseną; nepavykus — rodyk klaidą (`role="status"`), neprarask duomenų.
-   - Kol `GUMROAD_PRODUCT_ID` tuščias, slėpk pirkimo mygtuką; Gumroad `!resp.ok` ar ne-JSON atsakymas = neteisingas raktas (offline regex tik `catch`).
-6. **Kelių puslapių sąrašas:** deduplikuok pagal įrašo tapatybę, ne pagal sutrumpintą tekstą ar puslapiavimo URL. Santykines nuorodas paversk absoliučiomis pagal `document.baseURI`; išsaugok kelio raidžių dydį ir įrašo ID užklausos parametruose. Šalink tik žinomus sekimo parametrus, pvz., `utm_source`. Išsaugotą sąrašą ir jo skaitiklį keisk tik po sėkmingo `chrome.storage.local` įrašymo ar ištrynimo. Nepavykus parodyk klaidą ir palik ankstesnius duomenis.
-7. **Kainos iš DOM ir JSON-LD:** išsaugok DOM laukų ribas, kad ploto skaičius netaptų kainos tūkstančių grupe. NT eksportui atskirk visą kainą nuo kainos už ploto vienetą; bendriniai JSON-LD `Product` ir `Offer` tipai be NT požymių nėra skelbimai.
+7. **Kelių puslapių sąrašas:** deduplikuok pagal įrašo tapatybę, ne pagal sutrumpintą tekstą ar puslapiavimo URL. Santykines nuorodas paversk absoliučiomis pagal `document.baseURI`; išsaugok kelio raidžių dydį ir įrašo ID užklausos parametruose. Šalink tik žinomus sekimo parametrus, pvz., `utm_source`. Išsaugotą sąrašą ir jo skaitiklį keisk tik po sėkmingo `chrome.storage.local` įrašymo ar ištrynimo. Nepavykus parodyk klaidą (`role="status"`) ir palik ankstesnius duomenis.
+8. **Kainos iš DOM ir JSON-LD:** išsaugok DOM laukų ribas, kad ploto skaičius netaptų kainos tūkstančių grupe. NT eksportui atskirk visą kainą nuo kainos už ploto vienetą; bendriniai JSON-LD `Product` ir `Offer` tipai be NT požymių nėra skelbimai.
+9. **Matomų kontaktų nuskaitymas:** matomumą tikrink gyvame DOM, nes atjungtos kopijos `innerText` gali grąžinti ir paslėptą tekstą. Sujunk kontaktą, padalytą tarp gretimų `inline` elementų, bet nejunk teksto per blokų ribas. Telefono dublikatams puslapyje ir išsaugotame sąraše lygink visus numerio skaitmenis, ne galūnę; pavyzdys: `lead-extractor/lead-engine.js`.
 
 ---
 
