@@ -183,7 +183,7 @@ function getFilteredLeads(pool = getSourcePool()) {
 function updateLicenseState() {
   proPill.classList.toggle('visible', isPro);
   proForm.hidden = isPro;
-  btnBuy.hidden = isPro;
+  btnBuy.hidden = isPro || !GUMROAD_PRODUCT_ID;
   proStatus.textContent = isPro ? t.proActive : t.freeLimit;
   proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
 }

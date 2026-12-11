@@ -38,7 +38,7 @@ async function scan(page, html) {
   return (await page.evaluate(engine)).listings;
 }
 
-async function openPopup(page, listings, { saved = [], pro = false, productId } = {}) {
+async function openPopup(page, listings, { saved = [], pro = false, productId, proScope } = {}) {
   await page.route(`${base}/popup.html`, route => route.fulfill({ path: path.join(extension, 'popup.html') }));
   await page.route(`${base}/popup.js`, async route => {
     const file = path.join(extension, 'popup.js');
@@ -49,12 +49,12 @@ async function openPopup(page, listings, { saved = [], pro = false, productId } 
       body: script.replace(/const GUMROAD_PRODUCT_ID = '[^']*';/, `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
     });
   });
-  await page.addInitScript(({ listings, saved, pro }) => {
+  await page.addInitScript(({ listings, saved, pro, proScope }) => {
     chrome.tabs = { query: async () => [{ id: 1 }] };
     chrome.scripting = { executeScript: async () => [{ result: { listings } }] };
     chrome.storage = { local: {
       get: async () => ({
-        property_exporter_pro: JSON.parse(sessionStorage.getItem('pro') ?? JSON.stringify(pro)),
+        property_exporter_pro: JSON.parse(sessionStorage.getItem('pro') ?? JSON.stringify(proScope ?? pro)),
         property_exporter_saved: JSON.parse(sessionStorage.getItem('saved') ?? JSON.stringify(saved)),
       }),
       set: async items => {
@@ -67,7 +67,7 @@ async function openPopup(page, listings, { saved = [], pro = false, productId } 
         sessionStorage.setItem('saved', '[]');
       },
     } };
-  }, { listings, saved, pro });
+  }, { listings, saved, pro, proScope });
   await page.goto(`${base}/popup.html`);
   await page.waitForFunction(() => /^\d+$/.test(document.getElementById('prop-count').textContent));
 }
@@ -237,7 +237,7 @@ test('keeps the previous saved count when a comps write fails', async t => {
     ['Sale', '10 Oak Avenue', '$120,000', '2', '1', '1200 sqft', '$100/sqft', `${base}/listing/1`],
     ['Rent', '20 Oak Avenue', '$1,200 /mo', '1', '1', '800 sqft', '$1.50/sqft', `${base}/listing/2`],
   ];
-  await openPopup(page, rows, { saved: rows.slice(0, 1), pro: true, productId: '' });
+  await openPopup(page, rows, { saved: rows.slice(0, 1), pro: true, productId: '', proScope: 'development' });
   const append = page.locator('#btn-append');
   const clear = page.locator('#btn-clear');
   const error = page.getByRole('status').filter({ hasText: 'Could not update saved comps' });

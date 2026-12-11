@@ -260,7 +260,9 @@
         }
       }
       const qs = kept.toString();
-      return `${u.origin.toLowerCase()}${pathname.toLowerCase()}${qs ? '?' + qs.toLowerCase() : ''}`;
+      // Keep path and variant values case-sensitive: /products/Red-Shirt and
+      // /products/red-shirt can be different products on case-sensitive servers.
+      return `${u.origin.toLowerCase()}${pathname}${qs ? '?' + qs : ''}`;
     } catch (_) {
       return abs.split('#')[0].toLowerCase();
     }

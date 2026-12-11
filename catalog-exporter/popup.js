@@ -228,7 +228,9 @@ function normalizeRowUrlKey(rawUrl) {
       }
     }
     const qs = keepParams.toString();
-    return `${u.origin.toLowerCase()}${pathname.toLowerCase()}${qs ? '?' + qs.toLowerCase() : ''}`;
+    // Keep path case: /products/Red-Shirt and /products/red-shirt differ on
+    // case-sensitive servers, so lowercasing them would merge distinct products.
+    return `${u.origin.toLowerCase()}${pathname}${qs ? '?' + qs : ''}`;
   } catch (_) {
     return noHash.toLowerCase();
   }
@@ -239,6 +241,11 @@ function getRowDedupeKey(row) {
   const titleKey = String(row[1] || '').trim().toLowerCase();
   const skuKey = String(row[8] || '').trim().toLowerCase();
   return `${urlKey}::${titleKey}::${skuKey}`;
+}
+
+function validCatalogRows(rows) {
+  return Array.isArray(rows) ? rows.filter(row =>
+    Array.isArray(row) && row.length === CSV_HEADER.length + 1 && row.every(cell => typeof cell === 'string')) : [];
 }
 
 function matchesFilter(row, filter) {
@@ -518,7 +525,7 @@ async function loadSavedStateAndScan() {
     const store = await chrome.storage.local.get(['catalog_exporter_saved', 'catalog_exporter_pro']);
     isPro = store?.catalog_exporter_pro === LICENSE_SCOPE;
     if (Array.isArray(store?.catalog_exporter_saved)) {
-      savedItems = store.catalog_exporter_saved;
+      savedItems = validCatalogRows(store.catalog_exporter_saved);
     }
   } catch (_) {}
 

@@ -3,7 +3,7 @@ const FREE_PROPERTY_LIMIT = 15;
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/property-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = 'I1j5QviaVHPxCXEbuA0kqw==';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
-const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || true;
+const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || 'development';
 
 const CSV_HEADER = ['Status', 'Address / Title', 'Price', 'Beds', 'Baths', 'Area', 'Price / Unit', 'Listing URL'];
 

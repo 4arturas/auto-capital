@@ -37,7 +37,7 @@ async function scan(page, html) {
   return (await page.evaluate(engine)).orders;
 }
 
-async function openPopup(page, orders, { saved = [], pro = true, productId = '', installType = 'normal', legacyLocalPro = false } = {}) {
+async function openPopup(page, orders, { saved = [], pro = true, productId = '', installType = 'normal', legacyLocalPro = false, proScope } = {}) {
   await page.route(`${base}/popup.html`, route => route.fulfill({ path: path.join(extension, 'popup.html') }));
   await page.route(`${base}/popup.js`, async route => {
     const file = path.join(extension, 'popup.js');
@@ -48,12 +48,12 @@ async function openPopup(page, orders, { saved = [], pro = true, productId = '',
       body: script.replace(/const GUMROAD_PRODUCT_ID = '[^']*';/, `const GUMROAD_PRODUCT_ID = ${JSON.stringify(productId)};`),
     });
   });
-  await page.addInitScript(({ orders, saved, pro, installType, legacyLocalPro }) => {
+  await page.addInitScript(({ orders, saved, pro, installType, legacyLocalPro, proScope }) => {
     if (legacyLocalPro && sessionStorage.getItem('legacySeeded') === null) {
       localStorage.setItem('order_exporter_pro', '1');
       sessionStorage.setItem('legacySeeded', '1');
     }
-    if (sessionStorage.getItem('pro') === null) sessionStorage.setItem('pro', JSON.stringify(pro));
+    if (sessionStorage.getItem('pro') === null) sessionStorage.setItem('pro', JSON.stringify(proScope ?? pro));
     chrome.management = { getSelf: async () => ({ installType }) };
     chrome.tabs = { query: async () => [{ id: 1 }] };
     chrome.scripting = { executeScript: async () => [{ result: { orders } }] };
@@ -76,7 +76,7 @@ async function openPopup(page, orders, { saved = [], pro = true, productId = '',
       if (window.rejectCopy) throw new Error('Clipboard unavailable');
       window.copiedText = text;
     } } });
-  }, { orders, saved, pro, installType, legacyLocalPro });
+  }, { orders, saved, pro, installType, legacyLocalPro, proScope });
   await page.goto(`${base}/popup.html`);
   await page.waitForFunction(() => /^\d+$/.test(document.getElementById('ord-count').textContent));
 }
@@ -164,7 +164,7 @@ test('reports ledger write failures without changing the saved count', async t =
   const rows = await scan(page, `
     <table><tr><th>Order ID</th><th>Total</th></tr>
     <tr><td>ORD-001</td><td>$12.00</td></tr><tr><td>ORD-002</td><td>$24.00</td></tr></table>`);
-  await openPopup(page, rows, { saved: rows.slice(0, 1) });
+  await openPopup(page, rows, { saved: rows.slice(0, 1), proScope: 'development' });
   const append = page.locator('#btn-append');
   const clear = page.locator('#btn-clear');
   const error = page.getByRole('status').filter({ hasText: 'Could not update the saved ledger' });

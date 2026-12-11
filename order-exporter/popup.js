@@ -2,7 +2,7 @@ const FREE_ORDER_LIMIT = 15;
 // Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see OPENCODE_TASK.md)
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/order-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = '7CFbGQB_lHEadDKx9zBZyQ==';
-const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || true;
+const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || 'development';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
 
 const CSV_HEADER = [
@@ -448,13 +448,16 @@ function toTsv(rows) {
     .join('\n');
 }
 
+function validOrderRows(rows) {
+  return Array.isArray(rows) ? rows.filter(row =>
+    Array.isArray(row) && row.length === CSV_HEADER.length + 1 && row.every(cell => typeof cell === 'string')) : [];
+}
+
 async function loadSavedStateAndScan() {
   try {
     const store = await chrome.storage.local.get(['order_exporter_saved', 'order_exporter_pro']);
     isPro = store?.order_exporter_pro === LICENSE_SCOPE;
-    if (Array.isArray(store?.order_exporter_saved)) {
-      savedOrders = store.order_exporter_saved;
-    }
+    savedOrders = validOrderRows(store.order_exporter_saved);
     ledgerReady = true;
   } catch (_) {
     ledgerStatus.textContent = t.ledgerError;
