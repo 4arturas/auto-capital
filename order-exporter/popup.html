@@ -177,6 +177,8 @@
     }
     button:active { transform: scale(0.96); }
     button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .ledger-status { color: #fca5a5; font-size: 11px; margin-top: 6px; }
+    .ledger-status:empty { display: none; }
     .btn-csv {
       background: #10b981;
       color: #052e16;
@@ -276,7 +278,7 @@
       cursor: pointer;
     }
     .btn-buy {
-      display: flex;
+      display: none;
       align-items: center;
       justify-content: center;
       gap: 5px;
@@ -398,13 +400,14 @@
   <button class="btn-append" id="btn-append">
     <span id="append-label">+ List (0)</span>
   </button>
-  <button class="btn-clear" id="btn-clear">
+  <button class="btn-clear" id="btn-clear" aria-label="Clear saved ledger">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;">
       <polyline points="3 6 5 6 21 6"/>
       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
     </svg>
   </button>
 </div>
+<div class="ledger-status" id="ledger-status" role="status"></div>
 
 <div class="pro-panel" id="pro-panel">
   <div class="pro-input-row">

@@ -118,7 +118,7 @@ const jsonLdPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><
 
 function assertOrderQuality(rows, label) {
   const problems = [];
-  const allowedStatus = new Set(['Paid', 'Refunded', 'Cancelled', 'Returned', 'Pending', 'Delivered']);
+  const allowedStatus = new Set(['Paid', 'Refunded', 'Cancelled', 'Returned', 'Pending', 'Delivered', 'Unknown']);
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
     const [date, id, merchant, items, sub, tax, ship, total, currency, status, invoice, source] = row;
@@ -220,7 +220,7 @@ async function main() {
       await popup.waitForTimeout(400);
       const paidRows = parseCsvRows(await downloadCsv(popup));
       must(paidRows.length === 16, 'C4 paid filter exports 15 rows', `got ${paidRows.length - 1}`);
-      must(paidRows.slice(1).every(r => !/refund|cancel|return/i.test(r[9])), 'C4 paid rows are not refunded');
+      must(paidRows.slice(1).every(r => r[9] === 'Paid' || r[9] === 'Delivered'), 'C4 paid rows are Paid or Delivered');
 
       await popup.click('#filter-all');
       await popup.waitForTimeout(300);

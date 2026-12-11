@@ -10,6 +10,18 @@ echo "Sekmingai sukurtas: $(pwd)/order-exporter.zip"
 
 ---
 
+## Local regression checks
+
+From the repository root, with the Playwright dependency installed in `tests/e2e` and Microsoft Edge available:
+
+```bash
+node --test tests/e2e/order-exporter.test.cjs
+```
+
+The Paid filter includes only Paid or Delivered orders. Unrecognized or missing payment statuses are exported as Unknown and remain in All. If a ledger save or clear fails, the previously saved ledger stays unchanged.
+
+Monetary columns share the order currency. Components explicitly denominated in another currency are left blank, not converted. Set the internal `GUMROAD_PRODUCT_ID` before release to enable checkout and Gumroad license validation.
+
 ## 1. `manifest.json` Description (`<= 132` chars - 117 chars)
 
 ```text

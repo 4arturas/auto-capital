@@ -7,9 +7,10 @@
   function toAbsUrl(raw) {
     if (!raw) return '';
     const s = String(raw).trim();
-    if (!s || s.startsWith('data:') || s.startsWith('javascript:') || s === '#') return '';
+    if (!s || s.startsWith('#')) return '';
     try {
-      return new URL(s, window.location.href).href;
+      const url = new URL(s, document.baseURI);
+      return /^https?:$/.test(url.protocol) && !url.username && !url.password ? url.href : '';
     } catch (_) {
       return '';
     }
@@ -24,55 +25,52 @@
     'kr': 'SEK',
     'kč': 'CZK',
     '₹': 'INR',
-    'chf': 'CHF',
     'c$': 'CAD',
     'a$': 'AUD'
   };
 
-  function parseMoney(raw, fallbackCurrency) {
-    if (raw === null || raw === undefined) return null;
-    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
-      return { amount: Math.round(raw * 100) / 100, currency: fallbackCurrency || '' };
+  const CURRENCY_CODES = 'EUR|USD|GBP|PLN|SEK|NOK|DKK|CHF|CAD|AUD|JPY|CZK|HUF|RON|INR';
+  const ISO_CURRENCY = new RegExp(`^(?:${CURRENCY_CODES})$`, 'i');
+  const CURRENCY_TOKEN = String.raw`${CURRENCY_CODES}|[ca]\$|[$€£¥₹]|zł|kr|kč`;
+  const MONEY_TOKEN = new RegExp(
+    String.raw`^(?<open>\()?\s*(?<sign>[-+\u2212])?\s*(?<prefix>${CURRENCY_TOKEN})?\s*(?<innerSign>[-+\u2212])?\s*` +
+    String.raw`(?<digits>\d+(?:[., ]\d+)*)(?:\s*(?<suffix>${CURRENCY_TOKEN})(?!\p{L}))?(?:\s*(?<close>\)))?(?=$|\s)`,
+    'iu'
+  );
+
+  function parseMoney(raw, fallbackCurrency = '', allowTrailingText = false) {
+    const currencyHint = typeof fallbackCurrency === 'string' && ISO_CURRENCY.test(fallbackCurrency)
+      ? fallbackCurrency.toUpperCase() : '';
+    if (typeof raw === 'number') {
+      return Number.isFinite(raw) && Math.abs(raw) <= 100000000
+        ? { amount: Math.round(raw * 100) / 100, currency: currencyHint }
+        : null;
     }
+    if (typeof raw !== 'string') return null;
     const text = cleanText(raw);
-    if (!text) return null;
+    const match = text.match(MONEY_TOKEN);
+    if (!match) return null;
+    const trailing = text.slice(match[0].length).trim();
+    if (trailing && (!allowTrailingText || /^[%.,)]/.test(trailing))) return null;
 
-    let currency = fallbackCurrency || '';
-    const isoMatch = text.match(/\b(EUR|USD|GBP|PLN|SEK|NOK|DKK|CHF|CAD|AUD|JPY|CZK|HUF|RON|INR)\b/i);
-    if (isoMatch) {
-      currency = isoMatch[1].toUpperCase();
-    } else {
-      for (const [sym, code] of Object.entries(CURRENCY_MAP)) {
-        if (text.toLowerCase().includes(sym)) {
-          currency = code;
-          break;
-        }
-      }
+    const { open, close, sign, innerSign, prefix, suffix, digits } = match.groups;
+    if (Boolean(open) !== Boolean(close) || (sign && innerSign) || (open && (sign || innerSign))) return null;
+    const fraction = digits.match(/([.,])(\d{1,2})$/);
+    const whole = fraction ? digits.slice(0, fraction.index) : digits;
+    if (!/^(?:\d+|\d{1,3}([., ])\d{3}(?:\1\d{3})*)$/.test(whole) || (fraction && whole.includes(fraction[1]))) {
+      return null;
     }
+    const amount = Number(whole.replace(/[., ]/g, '') + (fraction ? `.${fraction[2]}` : ''));
+    if (!Number.isFinite(amount) || amount > 100000000) return null;
 
-    const neg = /(?:^-|\(\s*[$€£]|refund)/i.test(text) ? -1 : 1;
-    const numMatch = text.match(/(\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)/);
-    if (!numMatch) return null;
-    let numStr = numMatch[1].replace(/\s+/g, '');
-    const lastComma = numStr.lastIndexOf(',');
-    const lastDot = numStr.lastIndexOf('.');
-    if (lastComma > -1 && lastDot > -1) {
-      if (lastComma > lastDot) {
-        numStr = numStr.replace(/\./g, '').replace(',', '.');
-      } else {
-        numStr = numStr.replace(/,/g, '');
-      }
-    } else if (lastComma > -1) {
-      const decimals = numStr.length - lastComma - 1;
-      numStr = decimals === 3 ? numStr.replace(/,/g, '') : numStr.replace(',', '.');
-    }
-
-    const amount = parseFloat(numStr);
-    if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) return null;
-    return {
-      amount: Math.round(amount * neg * 100) / 100,
-      currency
-    };
+    const tokens = [prefix, suffix].filter(Boolean);
+    const iso = tokens.find(token => ISO_CURRENCY.test(token));
+    const symbol = tokens.map(token => token.toLowerCase()).find(token => CURRENCY_MAP[token]);
+    const symbolCurrency = CURRENCY_MAP[symbol] || '';
+    const currency = iso?.toUpperCase() ||
+      (symbol === '$' || symbol === 'kr' ? currencyHint || symbolCurrency : symbolCurrency || currencyHint);
+    const negative = open || /^[-\u2212]$/.test(sign || innerSign || '');
+    return { amount: negative ? -amount : amount, currency };
   }
 
   function fmtMoney(obj) {
@@ -104,7 +102,6 @@
 
   function normalizeStatus(raw) {
     const s = cleanText(raw).toLowerCase();
-    if (!s) return 'Paid';
     if (s.includes('refund') || s.includes('grąžin') || s.includes('erstattet') || s.includes('rembours') || s.includes('reembols') || s.includes('zwrot')) {
       return 'Refunded';
     }
@@ -114,31 +111,32 @@
     if (s.includes('return') || s.includes('retour')) {
       return 'Returned';
     }
-    if (s.includes('pending') || s.includes('unpaid') || s.includes('open') || s.includes('due') || s.includes('processing') || s.includes('laukiama')) {
+    if (s.includes('pending') || s.includes('unpaid') || s.includes('not paid') || s.includes('open') || s.includes('due') || s.includes('processing') || s.includes('laukiama')) {
       return 'Pending';
     }
     if (s.includes('deliver') || s.includes('shipped') || s.includes('pristatyta') || s.includes('geliefert')) {
       return 'Delivered';
     }
-    return 'Paid';
+    if (/\b(?:paid|(?:order|payment)paid|paymentcomplete|complete[ds]?|settled|apmokėta|bezahlt|pagado|payé|opłacono)\b/i.test(s)) {
+      return 'Paid';
+    }
+    return 'Unknown';
   }
 
   function findInvoiceLink(rootEl) {
     if (!rootEl) return '';
-    const links = Array.from(rootEl.querySelectorAll('a[href]'));
-    for (const a of links) {
-      const href = a.getAttribute('href') || '';
-      const label = `${cleanText(a.textContent)} ${a.getAttribute('aria-label') || ''} ${a.getAttribute('title') || ''} ${href}`.toLowerCase();
-      if (
-        href.toLowerCase().endsWith('.pdf') ||
-        a.hasAttribute('download') ||
-        /\b(?:invoice|receipt|bill|pdf|statement|download|tax\s+document|sąskait|kvitas|rechnung|beleg|facture|reçu|faktura|paragon)\b/i.test(label)
-      ) {
-        const abs = toAbsUrl(href);
-        if (abs) return abs;
+    let invoice = '';
+    for (const a of rootEl.querySelectorAll('a[href]')) {
+      const abs = toAbsUrl(a.getAttribute('href'));
+      if (!abs) continue;
+      const pathname = new URL(abs).pathname;
+      if (/\.pdf$/i.test(pathname)) return abs;
+      const label = `${cleanText(a.textContent)} ${a.getAttribute('aria-label') || ''} ${a.getAttribute('title') || ''} ${pathname}`;
+      if (!invoice && /\b(?:invoices?|receipts?|bill|pdf|statement|tax\s+document|sąskait\p{L}*|kvitas|rechnung|beleg|facture|reçu|faktura|paragon)\b/iu.test(label)) {
+        invoice = abs;
       }
     }
-    return '';
+    return invoice;
   }
 
   const pageUrl = window.location.href;
@@ -156,37 +154,35 @@
     const totalObj = typeof entry.total === 'object' && entry.total !== null
       ? entry.total
       : parseMoney(entry.total, entry.currency);
-    if (!totalObj) return;
+    if (!Number.isFinite(totalObj?.amount)) return;
 
     const date = cleanText(entry.date || '').slice(0, 32);
     const orderId = cleanText(entry.orderId || '').slice(0, 60);
     if (!date && !orderId) return;
 
     const currency = cleanText(totalObj.currency || entry.currency || '').toUpperCase();
-    const subObj = typeof entry.subtotal === 'object' && entry.subtotal !== null
-      ? entry.subtotal
-      : parseMoney(entry.subtotal, currency);
-    const taxObj = typeof entry.tax === 'object' && entry.tax !== null
-      ? entry.tax
-      : parseMoney(entry.tax, currency);
-    const shipObj = typeof entry.shipping === 'object' && entry.shipping !== null
-      ? entry.shipping
-      : parseMoney(entry.shipping, currency);
+    const asMoney = raw => raw && typeof raw === 'object' ? raw : parseMoney(raw, currency);
+    const inOrderCurrency = money => money && (!money.currency || money.currency === currency) ? money : null;
+    const subObj = asMoney(entry.subtotal);
+    const taxObj = inOrderCurrency(asMoney(entry.tax));
+    const shipObj = asMoney(entry.shipping);
+    const shipping = inOrderCurrency(shipObj);
 
     // Compute missing subtotal automatically when Total and Tax are both present
-    let finalSub = subObj;
-    if (!finalSub && taxObj && totalObj.amount >= taxObj.amount) {
-      const shipVal = shipObj ? shipObj.amount : 0;
+    let finalSub = inOrderCurrency(subObj);
+    if (!subObj && taxObj && (!shipObj || shipping) && totalObj.amount >= 0 && totalObj.amount >= taxObj.amount) {
+      const shipVal = shipping?.amount ?? 0;
       const calc = Math.round((totalObj.amount - taxObj.amount - shipVal) * 100) / 100;
       if (calc >= 0) finalSub = { amount: calc, currency };
     }
 
     const merchant = cleanText(entry.merchant || defaultMerchant).slice(0, 70);
     const itemsDesc = cleanText(entry.items || '').slice(0, 220);
-    const status = normalizeStatus(entry.status || (totalObj.amount < 0 ? 'Refunded' : 'Paid'));
+    const parsedStatus = normalizeStatus(entry.status);
+    const status = parsedStatus === 'Unknown' && totalObj.amount < 0 ? 'Refunded' : parsedStatus;
     const invoiceUrl = toAbsUrl(entry.invoiceUrl || '');
 
-    const dedupeKey = `${merchant.toLowerCase()}::${orderId.toLowerCase()}::${date.toLowerCase()}::${fmtMoney(totalObj)}`;
+    const dedupeKey = JSON.stringify([merchant.toLowerCase(), orderId.toLowerCase(), date.toLowerCase(), fmtMoney(totalObj), currency]);
     if (seenKeys.has(dedupeKey)) return;
     seenKeys.add(dedupeKey);
 
@@ -194,7 +190,7 @@
       ? 'Ref'
       : invoiceUrl
       ? 'Pdf'
-      : 'Paid';
+      : status;
 
     orders.push([
       bucket,
@@ -204,7 +200,7 @@
       itemsDesc,
       fmtMoney(finalSub),
       fmtMoney(taxObj),
-      fmtMoney(shipObj),
+      fmtMoney(shipping),
       fmtMoney(totalObj),
       currency,
       status,
@@ -240,7 +236,7 @@
         items: itemsArr.join('; ') || cleanText(node.description || ''),
         total: totalVal,
         currency: curr,
-        status: node.orderStatus || node.paymentStatus || 'Paid',
+        status: node.orderStatus || node.paymentStatus,
         invoiceUrl: node.url || node.paymentUrl || ''
       });
     }
@@ -259,7 +255,7 @@
     const rows = Array.from(tbl.querySelectorAll('tr, [role="row"]'));
     if (rows.length < 2) continue;
 
-    const headerCells = Array.from(rows[0].querySelectorAll('th, td, [role="columnheader"], [role="gridcell"]')).map(c =>
+    const headerCells = Array.from(rows[0].querySelectorAll('th, td, [role="columnheader"], [role="gridcell"], [role="cell"]')).map(c =>
       cleanText(c.textContent).toLowerCase()
     );
     const headerJoined = headerCells.join(' | ');
@@ -271,30 +267,25 @@
 
     const findCol = regex => headerCells.findIndex(h => regex.test(h));
     const idxDate = findCol(/\b(?:date|issued|created|time|data|datum|fecha)\b/i);
-    // Prefer an ID-like column, but never a date/time column such as "Order Date".
-    let idxId = headerCells.findIndex(
-      h =>
-        /(?:order|invoice|receipt|transaction|number|\bid\b|\bref\b|\bnr\b|#|numer|rechnung|facture|faktura)/i.test(h) &&
-        !/\b(?:date|time|datum|data|fecha|created|issued)\b/i.test(h)
-    );
+    let idxId = findCol(/\b(?:id|number|reference|ref|no|nr|numer)\b|#/i);
     if (idxId < 0) {
-      idxId = headerCells.findIndex(
-        h =>
-          /(?:order|invoice|receipt|number|id|ref|nr|#|numer|rechnung|facture|faktura)/i.test(h) &&
-          !/\b(?:date|time|datum|data|fecha|created|issued)\b/i.test(h)
-      );
+      idxId = findCol(/^(?:order|invoice|receipt|transaction|rechnung|facture|faktura)$/i);
     }
     const idxMerchant = findCol(/\b(?:merchant|vendor|seller|store|supplier|payee|pardavėj|tiekėj|händler)\b/i);
     const idxDesc = findCol(/\b(?:item|product|description|plan|service|summary|detail|prek|aprašym|beschreibung)\b/i);
     const idxSub = findCol(/\b(?:subtotal|net|netto|be\s+pvm|excl)\b/i);
     const idxTax = findCol(/\b(?:tax|vat|gst|hst|mwst|ust|tva|iva|pvm)\b/i);
     const idxShip = findCol(/\b(?:shipping|delivery|freight|postage|pristatym|versand)\b/i);
-    const idxTotal = findCol(/\b(?:total|amount|paid|price|charge|sum|suma|betrag|gesamt|montant|kwota)\b/i);
-    const idxStatus = findCol(/\b(?:status|state|payment|būsena|zustand|statut)\b/i);
+    const idxStatus = findCol(/\b(?:status|state|būsena|zustand|statut)\b|^payment$/i);
+    const idxCurrency = findCol(/\b(?:currency|valiuta|währung|moneda|devise|waluta)\b/i);
+    const otherCols = new Set([idxDate, idxId, idxMerchant, idxDesc, idxSub, idxTax, idxShip, idxStatus, idxCurrency]);
+    const findTotalCol = regex => headerCells.findIndex((h, i) => !otherCols.has(i) && regex.test(h));
+    let idxTotal = findTotalCol(/\b(?:total|gesamt)\b/i);
+    if (idxTotal < 0) idxTotal = findTotalCol(/\b(?:amount|paid|price|charge|sum|suma|betrag|montant|kwota)\b/i);
 
     for (let r = 1; r < rows.length; r++) {
       const rowEl = rows[r];
-      const cells = Array.from(rowEl.querySelectorAll('td, [role="cell"], [role="gridcell"]'));
+      const cells = Array.from(rowEl.querySelectorAll('td, th, [role="cell"], [role="gridcell"], [role="rowheader"]'));
       if (cells.length < 2) continue;
       const cellTexts = cells.map(c => cleanText(c.innerText || c.textContent || ''));
       const rowJoined = cellTexts.join(' | ');
@@ -304,26 +295,23 @@
       if (idVal && idVal.length > 36) idVal = extractOrderId(idVal);
       if (!idVal) idVal = extractOrderId(rowJoined);
 
-      // Determine Total Amount
-      let totalMoney = idxTotal >= 0 && cells[idxTotal] ? parseMoney(cellTexts[idxTotal]) : null;
-      if (!totalMoney) {
-        // Fallback: pick last monetary cell that is not tax/shipping
-        const moneyCols = [];
-        cellTexts.forEach((txt, ci) => {
-          if (ci === idxTax || ci === idxShip || ci === idxSub) return;
-          if (/[€$£¥]|\b(?:EUR|USD|GBP|PLN|SEK|CHF|CAD|AUD)\b/i.test(txt)) {
-            const pm = parseMoney(txt);
-            if (pm) moneyCols.push(pm);
+      const currency = cellTexts[idxCurrency];
+      let totalMoney = parseMoney(cellTexts[idxTotal], currency);
+      if (idxTotal < 0) {
+        for (let ci = cellTexts.length - 1; ci >= 0; ci--) {
+          if (otherCols.has(ci)) continue;
+          if (parseMoney(cellTexts[ci])?.currency) {
+            totalMoney = parseMoney(cellTexts[ci], currency);
+            break;
           }
-        });
-        if (moneyCols.length > 0) totalMoney = moneyCols[moneyCols.length - 1];
+        }
       }
       if (!totalMoney) continue;
 
       const subMoney = idxSub >= 0 && cellTexts[idxSub] ? parseMoney(cellTexts[idxSub], totalMoney.currency) : null;
       const taxMoney = idxTax >= 0 && cellTexts[idxTax] ? parseMoney(cellTexts[idxTax], totalMoney.currency) : null;
       const shipMoney = idxShip >= 0 && cellTexts[idxShip] ? parseMoney(cellTexts[idxShip], totalMoney.currency) : null;
-      const statusRaw = idxStatus >= 0 && cellTexts[idxStatus] ? cellTexts[idxStatus] : rowJoined;
+      const statusRaw = cellTexts[idxStatus];
       const descVal = idxDesc >= 0 && cellTexts[idxDesc] ? cellTexts[idxDesc] : '';
       const merchVal = idxMerchant >= 0 && cellTexts[idxMerchant] ? cellTexts[idxMerchant] : defaultMerchant;
       const invLink = findInvoiceLink(rowEl);
@@ -374,28 +362,21 @@
     const fullText = cleanText(card.innerText || card.textContent || '');
     if (fullText.length < 15 || fullText.length > 4000) continue;
 
-    const dateVal = extractDate(
-      card.querySelector('time, [class*="order-date" i], [class*="date" i]')?.textContent || fullText
-    );
+    const dateNode = card.querySelector('time, [class*="order-date" i], [class*="date" i]');
+    const dateVal = extractDate(dateNode?.getAttribute('datetime')) || extractDate(dateNode?.textContent) || extractDate(fullText);
     const orderId =
       cleanText(card.getAttribute('data-order-id') || card.getAttribute('data-invoice-id') || '') ||
       extractOrderId(card.querySelector('[class*="order-id" i], [class*="order-number" i], [class*="invoice-number" i]')?.textContent || fullText);
 
-    // Extract labeled amounts inside card text (Total, Tax/VAT, Shipping, Subtotal)
-    let totalMoney = null;
-    const totalLabelMatch = fullText.match(
-      /(?:order\s+total|grand\s+total|total\s+amount|amount\s+paid|total)[:\s]*([€$£¥]?\s*\d[\d.,\s]*(?:\s*(?:EUR|USD|GBP|PLN|SEK|CHF|CAD|AUD))?)/i
-    );
-    if (totalLabelMatch) totalMoney = parseMoney(totalLabelMatch[1]);
-    if (!totalMoney) {
-      const totalNode = card.querySelector('[class*="order-total" i], [class*="total-amount" i], [class*="grand-total" i], [class*="amount" i], [class*="price" i]');
-      if (totalNode) totalMoney = parseMoney(totalNode.textContent);
-    }
+    const readAmount = (label, currency) => {
+      const match = label.exec(fullText);
+      return match && parseMoney(fullText.slice(match.index + match[0].length), currency, true);
+    };
+    const totalNode = card.querySelector('[class*="order-total" i], [class*="invoice-total" i], [class*="total-amount" i], [class*="grand-total" i]');
+    const totalMoney = readAmount(/\b(?:order total|grand total|total amount|amount paid)\b[:\s]*/i) ||
+      parseMoney(totalNode?.textContent) ||
+      readAmount(/(?:^|[\s|])total\b[:\s]*/i);
     if (!totalMoney) continue;
-
-    const taxMatch = fullText.match(/(?:vat|tax|gst|mwst|pvm|tva|iva)[:\s]*([€$£¥]?\s*\d[\d.,]*)/i);
-    const shipMatch = fullText.match(/(?:shipping|delivery|postage)[:\s]*([€$£¥]?\s*\d[\d.,]*)/i);
-    const subMatch = fullText.match(/(?:subtotal|net)[:\s]*([€$£¥]?\s*\d[\d.,]*)/i);
 
     const itemTitles = Array.from(
       card.querySelectorAll('[class*="item-title" i], [class*="product-title" i], [class*="product-name" i], h3, h4, a[href*="/product" i], a[href*="/dp/" i]')
@@ -411,12 +392,12 @@
       orderId,
       merchant: defaultMerchant,
       items: uniqueTitles.join('; '),
-      subtotal: subMatch ? parseMoney(subMatch[1], totalMoney.currency) : null,
-      tax: taxMatch ? parseMoney(taxMatch[1], totalMoney.currency) : null,
-      shipping: shipMatch ? parseMoney(shipMatch[1], totalMoney.currency) : null,
+      subtotal: readAmount(/\b(?:subtotal|net)\b[:\s]*/i, totalMoney.currency),
+      tax: readAmount(/\b(?:vat|tax|gst|mwst|pvm|tva|iva)\b[:\s]*/i, totalMoney.currency),
+      shipping: readAmount(/\b(?:shipping|delivery|postage)\b[:\s]*/i, totalMoney.currency),
       total: totalMoney,
       currency: totalMoney.currency,
-      status: statusNode?.textContent || fullText,
+      status: statusNode?.textContent,
       invoiceUrl: findInvoiceLink(card)
     });
   }

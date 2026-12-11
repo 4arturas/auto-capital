@@ -33,6 +33,7 @@ const I18N = {
     appendDesc: 'PRO: Merge orders across pages & vendors',
     appendBtn: '+ Save Orders',
     appendProBtn: '🔒 + Multi-Page Ledger',
+    ledgerError: 'Could not update the saved ledger. Try again.',
     freeLimit: 'Free limit: 15 orders / export',
     proActive: '✓ PRO Unlocked (Unlimited + Ledger)',
     invalidKey: 'Invalid license key',
@@ -46,6 +47,7 @@ const I18N = {
     appendDesc: 'PRO: Kaupti iš kelių puslapių ir tiekėjų',
     appendBtn: '+ Į žurnalą',
     appendProBtn: '🔒 + Kelių psl. žurnalas',
+    ledgerError: 'Nepavyko atnaujinti žurnalo. Bandykite dar kartą.',
     freeLimit: 'Nemokamai: iki 15 užsakymų',
     proActive: '✓ PRO aktyvuotas (Neribota + Žurnalas)',
     invalidKey: 'Neteisingas licencijos raktas',
@@ -59,6 +61,7 @@ const I18N = {
     appendDesc: 'PRO: Über Seiten & Händler sammeln',
     appendBtn: '+ Zum Journal',
     appendProBtn: '🔒 + Mehrseiten-Journal',
+    ledgerError: 'Journal konnte nicht aktualisiert werden. Bitte erneut versuchen.',
     freeLimit: 'Gratis-Limit: 15 Bestellungen',
     proActive: '✓ PRO Aktiviert (Unbegrenzt)',
     invalidKey: 'Ungültiger Lizenzschlüssel',
@@ -72,6 +75,7 @@ const I18N = {
     appendDesc: 'PRO: Unir pedidos de varias páginas',
     appendBtn: '+ Al libro',
     appendProBtn: '🔒 + Libro multipágina',
+    ledgerError: 'No se pudo actualizar el libro. Inténtalo de nuevo.',
     freeLimit: 'Límite gratis: 15 pedidos',
     proActive: '✓ PRO Activado (Ilimitado)',
     invalidKey: 'Clave no válida',
@@ -85,6 +89,7 @@ const I18N = {
     appendDesc: 'PRO : Cumuler sur plusieurs pages',
     appendBtn: '+ Au journal',
     appendProBtn: '🔒 + Journal multi-pages',
+    ledgerError: 'Impossible de mettre à jour le journal. Réessayez.',
     freeLimit: 'Limite gratuite : 15 commandes',
     proActive: '✓ PRO Activé (Illimité)',
     invalidKey: 'Clé invalide',
@@ -98,6 +103,7 @@ const I18N = {
     appendDesc: 'PRO: Zbieraj zamówienia z wielu stron',
     appendBtn: '+ Do rejestru',
     appendProBtn: '🔒 + Rejestr wielostronny',
+    ledgerError: 'Nie udało się zaktualizować rejestru. Spróbuj ponownie.',
     freeLimit: 'Limit darmowy: 15 zamówień',
     proActive: '✓ PRO Aktywne (Bez limitu)',
     invalidKey: 'Nieprawidłowy klucz',
@@ -125,6 +131,7 @@ const btnCopy = document.getElementById('btn-copy');
 const btnAppend = document.getElementById('btn-append');
 const appendLabel = document.getElementById('append-label');
 const btnClear = document.getElementById('btn-clear');
+const ledgerStatus = document.getElementById('ledger-status');
 const btnHelp = document.getElementById('btn-help');
 const btnPro = document.getElementById('btn-pro');
 const proPill = document.getElementById('pro-pill');
@@ -150,21 +157,23 @@ let proOpen = false;
 let activeFilter = 'all';
 let pageOrders = [];
 let savedOrders = [];
+let ledgerReady = false;
+let ledgerBusy = false;
 
 function matchesFilter(row, filter) {
   if (filter === 'all') return true;
-  const status = String(row[10] || '').toLowerCase();
+  const status = row[10];
   const invUrl = String(row[11] || '').trim();
   if (filter === 'Pdf') return Boolean(invUrl);
-  if (filter === 'Ref') return status.includes('refund') || status.includes('cancel') || status.includes('return');
-  if (filter === 'Paid') return !status.includes('refund') && !status.includes('cancel') && !status.includes('return');
+  if (filter === 'Ref') return status === 'Refunded' || status === 'Cancelled' || status === 'Returned';
+  if (filter === 'Paid') return status === 'Paid' || status === 'Delivered';
   return true;
 }
 
 function mergeUniqueOrders(listA, listB) {
   const map = new Map();
   for (const row of [...listA, ...listB]) {
-    const key = `${String(row[3] || '').toLowerCase()}::${String(row[2] || '').toLowerCase()}::${String(row[1] || '').toLowerCase()}::${String(row[8] || '').toLowerCase()}`;
+    const key = JSON.stringify([3, 2, 1, 8, 9].map(i => String(row[i] ?? '').toLowerCase()));
     if (!map.has(key)) map.set(key, row);
   }
   return Array.from(map.values());
@@ -177,14 +186,13 @@ function getSourcePool() {
   return pageOrders;
 }
 
-function getFilteredOrders() {
-  const pool = getSourcePool();
+function getFilteredOrders(pool = getSourcePool()) {
   return pool.filter(r => matchesFilter(r, activeFilter));
 }
 
 function updateUIState() {
   proPill.classList.toggle('visible', isPro);
-  btnBuy.style.display = isPro ? 'none' : 'flex';
+  btnBuy.style.display = !isPro && GUMROAD_PRODUCT_ID ? 'flex' : 'none';
   proStatus.textContent = isPro ? t.proActive : t.freeLimit;
   proStatus.style.color = isPro ? '#10b981' : '#94a3b8';
 
@@ -192,6 +200,8 @@ function updateUIState() {
   cntPaidEl.textContent = String(pool.filter(r => matchesFilter(r, 'Paid')).length);
   cntRefEl.textContent = String(pool.filter(r => matchesFilter(r, 'Ref')).length);
   cntPdfEl.textContent = String(pool.filter(r => matchesFilter(r, 'Pdf')).length);
+  btnAppend.disabled = isPro && (!ledgerReady || ledgerBusy || !pageOrders.length);
+  btnClear.disabled = !ledgerReady || ledgerBusy;
 
   if (isPro) {
     btnAppend.classList.remove('pro-locked');
@@ -203,7 +213,7 @@ function updateUIState() {
     btnClear.classList.remove('visible');
   }
 
-  const filtered = getFilteredOrders();
+  const filtered = getFilteredOrders(pool);
   const totalFiltered = filtered.length;
 
   if (totalFiltered === 0) {
@@ -277,7 +287,25 @@ limitBannerEl.addEventListener('click', () => {
   proInput.focus();
 });
 
-btnAppend.addEventListener('click', async () => {
+async function updateLedger(clear) {
+  if (!isPro || !ledgerReady || ledgerBusy || (!clear && !pageOrders.length)) return;
+  const next = clear ? [] : mergeUniqueOrders(savedOrders, pageOrders);
+  ledgerBusy = true;
+  ledgerStatus.textContent = '';
+  updateUIState();
+  try {
+    if (clear) await chrome.storage.local.remove('order_exporter_saved');
+    else await chrome.storage.local.set({ order_exporter_saved: next });
+    savedOrders = next;
+  } catch (_) {
+    ledgerStatus.textContent = t.ledgerError;
+  } finally {
+    ledgerBusy = false;
+    updateUIState();
+  }
+}
+
+btnAppend.addEventListener('click', () => {
   if (!isPro) {
     proOpen = true;
     helpOpen = false;
@@ -285,51 +313,41 @@ btnAppend.addEventListener('click', async () => {
     proInput.focus();
     return;
   }
-  if (!pageOrders.length) return;
-  savedOrders = mergeUniqueOrders(savedOrders, pageOrders);
-  try {
-    await chrome.storage.local.set({ order_exporter_saved: savedOrders });
-  } catch (_) {}
-  updateUIState();
+  updateLedger(false);
 });
 
-btnClear.addEventListener('click', async () => {
-  savedOrders = [];
-  try {
-    await chrome.storage.local.remove('order_exporter_saved');
-  } catch (_) {}
-  updateUIState();
-});
+btnClear.addEventListener('click', () => updateLedger(true));
 
 async function verifyLicenseKey(key, isRevalidation = false) {
-  const cleanKey = key.trim().toUpperCase();
+  const cleanKey = key.trim();
   if (!cleanKey) return false;
-  if (MASTER_DEV_KEYS.includes(cleanKey)) {
+  if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase())) {
     return true;
   }
+  if (!GUMROAD_PRODUCT_ID) return false;
 
-  if (GUMROAD_PRODUCT_ID) {
-    try {
-      const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          product_id: GUMROAD_PRODUCT_ID,
-          license_key: cleanKey,
-          increment_uses_count: isRevalidation ? 'false' : 'true',
-        }),
-      });
-      const json = await resp.json();
-      return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
-    } catch (_) {
-      // Fallback to format check only when offline or blocked by firewall
-    }
+  let response;
+  try {
+    response = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        product_id: GUMROAD_PRODUCT_ID,
+        license_key: cleanKey,
+        increment_uses_count: isRevalidation ? 'false' : 'true',
+      }),
+    });
+  } catch (_) {
+    return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/i.test(cleanKey);
   }
 
-  return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
+  if (!response.ok) return false;
+  const json = await response.json().catch(() => null);
+  return json?.success === true && Boolean(json.purchase && !json.purchase.refunded && !json.purchase.chargebacked);
 }
 
 async function handleVerify() {
+  if (btnVerify.disabled) return;
   btnVerify.disabled = true;
   try {
     const ok = await verifyLicenseKey(proInput.value);
@@ -403,7 +421,10 @@ async function loadSavedStateAndScan() {
     if (Array.isArray(store?.order_exporter_saved)) {
       savedOrders = store.order_exporter_saved;
     }
-  } catch (_) {}
+    ledgerReady = true;
+  } catch (_) {
+    ledgerStatus.textContent = t.ledgerError;
+  }
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
