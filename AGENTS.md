@@ -2,6 +2,8 @@
 
 Šis dokumentas yra pagrindinis instrukcijų šaltinis DI agentams (įskaitant `opencode` CLI) ir kūrėjui, dirbantiems su **`auto-capital`** monorepo projektu.
 
+**Naujos žinios:** užduoties pabaigoje šiame faile įrašyk patikrintą faktą ar sprendimą, kuris padės atliekant panašias užduotis. Atnaujink esamą taisyklę, jei ji paseno. Jei atsirado ką įrašyti, įkelk `AGENTS.md` pakeitimą į GitHub; jei ne, failo nekeisk.
+
 > **Einamosios užduotys `opencode` agentui:**
 > - Automatinis Playwright MV3 PRO E2E testavimas (`catalog-exporter`, `property-exporter`, `review-exporter`, `order-exporter`): žr. [`OPENCODE_TEST.md`](./OPENCODE_TEST.md).
 > - Publikavimas į Gumroad / CWS / Edge (`catalog-exporter`): žr. [`OPENCODE_TASK.md`](./OPENCODE_TASK.md).
@@ -31,19 +33,16 @@
 | `lead-extractor/` | **Lead Extractor** | `1.0.0` | **Pateiktas publikavimui** — Chrome ID `pejfcfdcamfmmgmcmiogklcehbfdfdmc` (`Pending review`), Edge Product ID `c557144c-7b24-4cd8-aa81-02bb0811c3cc` (Store ID `0RDCKF0HBH09`, `In review`), Gumroad `lead-extractor-pro` / `v6GdedvLfG2IGyvfyx43NQ==` (€9.99), Privacy Gist `0c42f3c0fb4ba728bbb128e9df60e8d9` | Stebėti Chrome/Edge peržiūrą; patvirtinus patikrinti, kad viešos versijos rodo `1.0.0`, ir įsitikinti, kad Gumroad licencijos raktas atrakina PRO. |
 | `catalog-exporter/` | **Catalog & Price Exporter** | `1.0.0` | **Patvirtintas publikavimui (po code review)** (MV3 kodas, el. parduotuvių prekių, kainų, nuolaidų %, likučių ir SKU eksportas, On Sale / In Stock / Out of Stock filtrai, Multi-Page Catalog, 6 kalbos, 10 PNG vizualų ir visi 7 CWS-saugūs aprašai `catalog-exporter/README.md`) | **Einamasis `opencode` taikinys** pagal [`OPENCODE_TASK.md`](./OPENCODE_TASK.md): sukurti Privacy Gist + Gumroad produktą (`catalog-exporter-pro`, €9.99), įrašyti `GUMROAD_PRODUCT_ID` į `popup.js`, supakuoti `.zip` ir pateikti į Chrome Web Store bei Microsoft Edge Add-ons. |
 | `property-exporter/` | **Property Exporter** | `1.0.0` | **Ištestuotas Playwright E2E (49/49), dar NEPUBLIKUOTI** (MV3 kodas, `Price/Unit` ROI skaičiavimas, Sale/Rent/Sold filtrai, Multi-Page Comps List, 6 kalbos, 10 PNG vizualų, `property-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Kodo peržiūra ir E2E atlikti; prieš registraciją reikia vartotojo sprendimo dėl publikavimo. |
-| `review-exporter/` | **Review Exporter** | `1.0.0` | **Ištestuotas Playwright E2E (50/50), dar NEPUBLIKUOTI** (MV3 kodas, 1-2★ / 3★ / 4-5★ atsiliepimų filtrai, Multi-Page Review List, 6 kalbos, 10 PNG vizualų, `review-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Kodo peržiūra ir E2E atlikti; prieš registraciją reikia vartotojo sprendimo dėl publikavimo. |
+| `review-exporter/` | **Review Exporter** | `1.0.0` | **Kodo peržiūra baigta, nepublikuotas**. Vietinės regresijos ir MV3 scenarijų patikros praėjo su Edge, bet naršyklė uždarymo metu pakibo. | Gavus vartotojo leidimą publikuoti, nustatyti `GUMROAD_PRODUCT_ID` ir patikrinti aktyvavimą su tikra produkto licencija. |
 | `order-exporter/` | **Order & Invoice Exporter** | `1.0.0` | **Ištestuotas Playwright E2E (50/50), dar NEPUBLIKUOTI** (MV3 kodas, užsakymų istorijos, PVM/VAT sumų ir PDF sąskaitų nuorodų eksportas, Paid / Refunded / PDF filtrai, Multi-Page Ledger, 6 kalbos, 10 PNG vizualų, `order-exporter/README.md`) | **Kol kas nepublikuoti per `opencode`!** Kodo peržiūra ir E2E atlikti; prieš registraciją reikia vartotojo sprendimo dėl publikavimo. |
 
 *(Ankstesni bendriniai B2C prototipai `focus-reader/`, `gmail-unclip/` ir `speed-controller/` pašalinti kaip silpnos monetizacijos kryptys su didele nemokama konkurencija — portfelis fokusuojamas tik į B2B / duomenų eksporto ir darbo našumo mikro-įrankius.)*
-
-### Techninė kodo audito atmintinė
-- **`easy-scraper/` (etaloninis licencijos patikros šablonas):** `popup.js` naudoja tikrą vidinį Gumroad `GUMROAD_PRODUCT_ID = 'oonvDqnDc_DQeaC7upUTBw=='` (ne trumpąjį URL `unptmq`, nes Gumroad `/v2/licenses/verify` priima tik vidinį `product.id`), o `verifyLicenseKey()` `try` bloke iškart grąžina `Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked)` ir offline regex palieka tik `catch` blokui (žr. 2.4 skiltį).
 
 ---
 
 ## 2. Ką reikia atlikti iš programavimo pusės (Engineering Checklist)
 
-Etaloninė realizacija gyvena `easy-scraper/manifest.json`, `easy-scraper/popup.html` ir `easy-scraper/popup.js`.
+MV3 ir UI pavyzdžiai yra `easy-scraper` aplanke; naujai licencijos patikrai taikyk 2.4 skiltį.
 
 ### 2.1. Aplanko struktūra ir versijavimas
 1. **Vienas aplankas visam gyvavimo ciklui:** nekurk atskiro `*-pro` aplanko. Tiek bazinė `v1.0.0`, tiek monetizuota `v1.1.0+` versija vystoma tame pačiame plėtinio aplanke — vartotojai iš parduotuvės atsisiunčia nemokamą plėtinį, o PRO režimas atrakinamas viduje licencijos raktu.
@@ -76,39 +75,13 @@ Etaloninė realizacija gyvena `easy-scraper/manifest.json`, `easy-scraper/popup.
    const FREE_LIMIT = 15;
    const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/<permalink>?wanted=true';
    const GUMROAD_PRODUCT_ID = '<internal_gumroad_product_id>'; // pvz. 'oonvDqnDc_DQeaC7upUTBw==' (NE permalink!)
-   const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
    ```
    - Parametras **`?wanted=true`** yra privalomas — jis atidaro Gumroad puslapį iš karto su atsiskaitymo forma (kortelė / Apple Pay / Google Pay), todėl pirkėjui nereikia papildomai spausti *I want this!*.
    - **KRITIŠKA (`GUMROAD_PRODUCT_ID` vs `permalink`):** Gumroad `POST https://api.gumroad.com/v2/licenses/verify` reikalauja vidinio base64 produkto ID (`product_id`, pvz., `oonvDqnDc_DQeaC7upUTBw==`), kurį rasi paskelbto produkto viešo puslapio HTML `data-page` JSON objekte (`"product":{"id":"...","permalink":"..."}`). Padavus trumpąjį `permalink` (`unptmq`), API visada grąžins `404`.
-3. **`verifyLicenseKey(key)` etaloninė patikros tvarka (be CORS leidimų ir be regex spragos):**
-   - Užklausa iš `popup.js` į `https://api.gumroad.com/v2/licenses/verify` veikia per CORS tiesiogiai, todėl į `manifest.json` **nedėk** `host_permissions` į Gumroad (išvengiama papildomų Chrome Web Store įspėjimų).
-   - **Svarbu:** jei Gumroad serveris pasiekiamas ir grąžina JSON atsakymą su `json.success === false` (neteisingas raktas) arba `refunded` / `chargebacked`, funkcija privalo iš karto grąžinti `false` pačiame `try` bloke — atsarginis offline regex tikrinimas leidžiamas **tik `catch` bloke** (kai realiai nėra interneto ryšio arba užklausa nepasiekia serverio):
-   ```javascript
-   async function verifyLicenseKey(key, isRevalidation = false) {
-     const cleanKey = key.trim().toUpperCase();
-     if (!cleanKey) return false;
-     if (MASTER_DEV_KEYS.includes(cleanKey)) return true;
-
-     if (GUMROAD_PRODUCT_ID) {
-       try {
-         const resp = await fetch('https://api.gumroad.com/v2/licenses/verify', {
-           method: 'POST',
-           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-           body: new URLSearchParams({
-             product_id: GUMROAD_PRODUCT_ID,
-             license_key: cleanKey,
-             increment_uses_count: isRevalidation ? 'false' : 'true',
-           }),
-         });
-         const json = await resp.json();
-         return Boolean(json.success && !json.purchase?.refunded && !json.purchase?.chargebacked);
-       } catch (_) {
-         // Tinklas nepasiekiamas arba užblokuotas — leidžiame offline formato patikrą
-       }
-     }
-     return /^[A-Z0-9]{8}(-[A-Z0-9]{4,8}){3}$/.test(cleanKey);
-   }
-   ```
+3. **Naujos PRO aktyvacijos patikra** (pavyzdys: `review-exporter\popup.js`):
+   - Užklausą į `https://api.gumroad.com/v2/licenses/verify` siųsk iš `popup.js`. Prieš publikuodamas patikrink tikrą aktyvavimą su produkcinio `manifest.json` leidimais, nes testinės MV3 kopijos leidimai platesni.
+   - Aktyvuok tik gavęs sėkmingą HTTP atsakymą, `success === true` ir `purchase` objektą be `refunded` / `chargebacked`. Tinklo klaidos, netinkamas atsakymas ir rakto formatas pirkimo nepatvirtina. Išsaugotą aktyvaciją susiek su konkrečiu produkto ID.
+   - Kol produkto ID nenustatytas, slėpk pirkimo mygtuką. Bandomosios aktyvacijos galioja tik nesukonfigūruotame režime; įvedus produkto ID, ankstesnis testinis aktyvavimas nebegalioja.
 
 ### 2.5. `.zip` pakavimas parduotuvėms
 Chrome ir Edge parduotuvės reikalauja, kad `manifest.json` gulėtų **pačioje `.zip` archyvo šaknyje** (be tėvinio aplanko, be `img/`, `README.md`, `.git`, `.iml` ar `tst.txt`). Kiekvieno plėtinio `README.md` viršuje turi būti iš IntelliJ paleidžiamas (`▶ Run`) `bash` blokas:
@@ -126,6 +99,7 @@ echo "✅ Sėkmingai sukurtas: $(pwd)/<ext-folder>.zip"
 3. **Saugomi naršyklės puslapiai:** `chrome://`, `edge://`, `about:`, `view-source:` ir pačiuose Chrome Web Store / Edge Add-ons puslapiuose naršyklė blokuoja skriptų injekciją. Visus `chrome.scripting.executeScript` ir `chrome.tabs.sendMessage` kvietimus apgaubk `try/catch` ir parodyk neutralią neaktyvią UI būseną be klaidų konsolėje.
 4. **Perteklinių leidimų vengimas:** jei plėtinys jau įkrauna `content.js` per `content_scripts`, jam **nereikia** `"scripting"` leidimo. Kiekvienas nereikalingas leidimas prailgina parduotuvių patikrą.
 5. **Tarptautinis CSV / Excel eksportas:** generuojant CSV privaloma pradžioje pridėti UTF-8 BOM simbolį (`'\uFEFF'`) ir naudoti `\r\n` eilučių pabaigas (kad Microsoft Excel neiškraipytų `ąčęėįšųūž`, `äöüß`, `ąćęłńóśźż` raidžių), o kopijavimui į iškarpinę naudoti TSV (`\t`) formatą tiesioginiam `Ctrl+V` įklijavimui į Excel ar Google Sheets.
+6. **Kelių puslapių sąrašas:** deduplikuok pagal įrašo tapatybę, ne pagal sutrumpintą tekstą ar puslapiavimo URL. Išsaugotą sąrašą ir jo skaitiklį keisk tik po sėkmingo `chrome.storage.local` įrašymo ar ištrynimo. Nepavykus parodyk klaidą ir palik ankstesnius duomenis.
 
 ---
 
@@ -231,7 +205,7 @@ Kiekvienam plėtiniui Gumroad platformoje kuriamas atskiras skaitmeninis licenci
    3. Paste the License Key shown above and click "✓".
    ```
 3. Spausk **Publish and continue** ir nusikopijuok sugeneruotą trumpą produkto kodą (*permalink*, pvz., `unptmq` iš `https://arturian534.gumroad.com/l/unptmq`).
-4. Įrašyk šį kodą į plėtinio `popup.js` (`CHECKOUT_URL` su `?wanted=true` ir `GUMROAD_PRODUCT_ID`), iš naujo sugeneruok `<ext>.zip` ir atnaujink Chrome bei Edge parduotuvėse.
+4. Įrašyk permalink į `CHECKOUT_URL` su `?wanted=true`, o vidinį produkto ID į `GUMROAD_PRODUCT_ID` (žr. 2.4). Iš naujo sugeneruok `<ext>.zip` ir atnaujink Chrome bei Edge parduotuvėse.
 5. Gumroad kairiajame meniu **Payouts** įsitikink, kad suvesta banko sąskaita (IBAN) automatinėms išmokoms.
 
 ---
@@ -432,12 +406,13 @@ Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
 Prieš publikuojant plėtinį (arba išleidžiant atnaujinimą), plėtinį galima automatiškai ištestuoti naršyklėje kaip tikram PRO vartotojui ant gyvų svetainių:
 - Pilnas gidas ir užduotis `opencode` agentui: [`OPENCODE_TEST.md`](./OPENCODE_TEST.md).
 - **Pagrindinis principas („Staged Temp Extension“):** produkcinis `manifest.json` (`["activeTab", "scripting", "storage"]`) lieka 100 % nepaliestas, o Playwright testų paleidiklis (`tests/e2e/*.e2e.mjs`) nusikopijuoja plėtinį į `os.tmpdir()`, laikinoje kopijoje prideda `__test_sw.js` (`extId` nustatymui), `<all_urls>` + `tabs` ir `chrome.tabs.query` maršrutizatorių į atidarytą `https://` tabą, bei paleidžia `chromium.launchPersistentContext(..., { channel: 'chromium', headless: true })`.
-- Testas automatiškai patikrina FREE 15 įrašų limitą, PRO atrakinimą su `PRO-2026`, Multi-Page sujungimą ir deduplikaciją per `chrome.storage.local`, filtrus, tikrą CSV failo atsiuntimą (`download` event su UTF-8 BOM), TSV iškarpinę ir realių svetainių duomenų švarą.
+- Testas automatiškai patikrina FREE 15 įrašų limitą, bandomąją PRO aktyvaciją, Multi-Page sujungimą ir deduplikaciją per `chrome.storage.local`, filtrus, tikrą CSV failo atsiuntimą (`download` event su UTF-8 BOM), TSV iškarpinę ir realių svetainių duomenų švarą.
 - Esami rinkiniai (paleidžiama iš repo šaknies; prieš tai `cd tests/e2e && npm install`, jei dar nėra `node_modules`):
   ```bash
   node tests/e2e/catalog-exporter.e2e.mjs   # 73/73
   node tests/e2e/property-exporter.e2e.mjs  # 49/49
-  node tests/e2e/review-exporter.e2e.mjs    # 50/50
+  node tests/e2e/review-exporter.e2e.mjs
   node tests/e2e/order-exporter.e2e.mjs     # 50/50
   ```
   Bendri pagalbiniai metodai (staging, popup, CSV/TSV, fixture serveris) yra `tests/e2e/lib/harness.mjs`. Live smoke matrix sąmoningai ribojamas tik viešų testavimo svetainių (`books.toscrape.com`, `webscraper.io`, `scrapeme.live`) neigiamoms/teigiamoms patikroms, kad nebūtume užblokuoti kaip robotai.
+- **Review Exporter regresijos be išorinių svetainių:** komandą rasi [plėtinio README](./review-exporter/README.md). Jei MV3 rinkiniui trūksta Playwright Chromium, iš `tests\e2e` paleisk `npx playwright install chromium`. Jei Edge pakimba jau po patikrų, patikrink `browser.close()` su tuščia sesija ir atskirai nurodyk scenarijų rezultatą bei tai, ar testų procesas užsibaigė.
