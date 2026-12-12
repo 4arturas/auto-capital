@@ -177,3 +177,32 @@ Ką skriptas tikrina:
 **2026-12-12 automatinio audito rezultatas (be logino, po pataisymų):** Edge `easy-scraper` ir `lead-extractor` — `PASS`. `catalog-exporter`, `property-exporter` ir `review-exporter` listingai pateikti, todėl Edge API dar rodo senus duomenis (`6/7`, be `largePromo`) tol, kol pasibaigs `In review`. `order-exporter` — `WARN` (`HTTP 404`, dar `In review`). Gumroad: visi 6 produktai `999c` ir `PASS`; `oovusf` vis dar rodomas profilyje (Gumroad nebeturi `Unpublish` — liko tik `Archive` produkto meniu, todėl sprendimą turi priimti savininkas).
 
 **CWS būsena 2026-12-12:** `3/3 extension limit`. `Property Exporter` juodraštis užpildytas, bet `Submit for review` neaktyvus. `Request increase` grąžina „You or another member of your publisher account submitted a request within the last 24 hours“ — bandyti dar kartą praėjus 24 val. nuo paskutinės užklausos.
+
+---
+
+## 7. Atviros problemos (2026-12-12)
+
+Ši lentelė — vienas sąrašas visko, kas liko nepadaryta po Edge, Gumroad ir AMO pataisymų. Kiekviena eilutė turi priežastį ir kitą konkretų žingsnį.
+
+| # | Problema | Kodėl taip yra | Ką daryti toliau | Būsena |
+|:--|:---|:---|:---|:---|
+| 1 | **CWS `3/3` limitas** — `Submit for review` neaktyvus | Google leidžia 3 publikuotus plėtinius. `Request increase` priima vieną užklausą per 24 val., o ankstesnė užklausa dar galioja | Palaukti 24 val. nuo paskutinės užklausos, tada `Property Exporter` → `Why can't I submit?` → `Request increase`. Padidinus limitą pateikti `Property Exporter`, `Review Exporter`, `Order & Invoice Exporter` | Blokuoja laikas |
+| 2 | **CWS `Catalog & Price Exporter v1.0.0`** vis dar `Pending review` | Google peržiūra nebaigta | Kai patvirtins, išleisti `v1.0.1` (URL raidžių registro pataisa) ir įkelti į CWS bei Edge | Laukiama Google |
+| 3 | **Edge `catalog-exporter`, `property-exporter`, `review-exporter`** rodo `6/7` raktažodžių ir trūkstamą banerį | Viešas Edge API atsinaujina tik pasibaigus `In review`; listingai jau sutaisyti ir pateikti | Nieko nekeisti. Po peržiūros paleisti `node scripts/store-audit.mjs` ir patvirtinti `7/7` + `largePromo: true` | Laukiama Microsoft |
+| 4 | **Edge `order-exporter` v1.0.0 `In review`** | Paketas pateiktas 2026-12-11 | Po patvirtinimo patikrinti 7 raktažodžius ir `marquee_promo_1400x560.png` | Laukiama Microsoft |
+| 5 | **`oovusf` („The 50/30/20 Rule Cheat Sheet“) vis dar rodomas Gumroad profilyje** | Gumroad pašalino `Unpublish`. Produkto meniu liko tik `Duplicate`, `Archive`, `Report piracy`, `Delete permanently` | Savininkas turi pasirinkti: `Archive` (grįžtama) arba palikti. `Delete` nenaudoti be aiškaus sutikimo | Reikia savininko sprendimo |
+| 6 | **Gumroad Discover neįjungtas** nė vienam produktui | Discover reikalauja bent 1 pardavimo ir `$100` balanso. Kategorija ir 5 žymos jau įrašytos | Parduoti pirmą licenciją; tada Discover įsijungs automatiškai | Laukiama pirmo pardavimo |
+| 7 | **Gumroad žymų neįmanoma patikrinti be logino** | Viešas `data-page` JSON neberodo `tags` laukų | Patikrinti `Share` skirtuke rankiniu būdu. Automatinis auditas žymes tikrina tik jei laukas yra | Ribojimas žinomas |
+| 8 | **AMO: ekrano nuotraukos ir žymos neįkeltos** | AMO `Edit Product Page` formoje nėra `input[type=file]`; failo pasirinkimo valdiklio rasti nepavyko | Įkelti `img/store_screenshot_1_1280x800.png` ir `img/store_screenshot_2_1280x800.png` per AMO svetainę rankiniu būdu, po to įrašyti 5 žymas iš `PUBLISH_GUIDE.md` 6 skilties lentelės | Nepavyko automatizuoti |
+| 9 | **AMO API grąžina `HTTP 401`** visiems 6 plėtiniams | Visi įrašai `Awaiting Review`, todėl viešos API nėra | Nieko nekeisti. Auditas 401 laiko `WARN`. Po patvirtinimo patikrinti `HTTP 200` | Laukiama Mozilla |
+| 10 | **AMO `slug` ilgio riba** pakeitė URL | `slug` turi ≤ 30 simbolių, todėl `catalog-exporter` ir `property-exporter` gavo `-pro` galūnę | Naudoti įrašytus slapukus: `catalog-exporter-pro`, `property-exporter-pro`. Jau įrašyti į `<slug>/README.md` | Išspręsta, bet fiksuota |
+
+**Kaip patikrinti viską vienu metu:**
+
+```bash
+node scripts/release-prep.mjs --check-only    # EXIT 0
+node --test --test-force-exit "tests/e2e/store-audit.test.cjs"
+node scripts/store-audit.mjs                  # EXIT 1, kol yra bent vienas FAIL
+```
+
+`EXIT 1` šiuo metu duoda 1, 3, 4 ir 5 eilučių problemos — visos jos arba laukia parduotuvės peržiūros, arba reikalauja savininko sprendimo.
