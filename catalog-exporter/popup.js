@@ -1,5 +1,5 @@
 const FREE_ITEM_LIMIT = 15;
-// Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see OPENCODE_TASK.md)
+// Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see PUBLISH_GUIDE.md)
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/catalog-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = 'd4TaZvW7ywyhpoOoCJ-rJg==';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
@@ -203,8 +203,14 @@ btnClear.setAttribute('aria-label', t.ariaClear);
 btnVerify.setAttribute('aria-label', t.ariaVerify);
 proInput.setAttribute('aria-label', t.ariaKeyInput);
 
+function safeLocalGet(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+function safeLocalSet(key, val) {
+  try { localStorage.setItem(key, val); } catch (_) {}
+}
 let isPro = false;
-let helpOpen = localStorage.getItem('catalog_exporter_help') === '1';
+let helpOpen = safeLocalGet('catalog_exporter_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
 let pageItems = [];
@@ -380,7 +386,7 @@ filterBtns.forEach(btn => {
 btnHelp.addEventListener('click', () => {
   helpOpen = !helpOpen;
   if (helpOpen) proOpen = false;
-  localStorage.setItem('catalog_exporter_help', helpOpen ? '1' : '0');
+  safeLocalSet('catalog_exporter_help', helpOpen ? '1' : '0');
   syncPanels();
 });
 
@@ -563,7 +569,7 @@ btnCsv.addEventListener('click', () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 btnCopy.addEventListener('click', async () => {

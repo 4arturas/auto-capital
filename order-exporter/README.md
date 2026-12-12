@@ -1,4 +1,4 @@
-# Order & Invoice Exporter (Chrome & Microsoft Edge Extension)
+# Order & Invoice Exporter (Chrome, Microsoft Edge & Firefox Extension)
 
 ```bash
 ### Supakuoti `order-exporter.zip` (Chrome Web Store / Edge Add-ons)
@@ -35,6 +35,7 @@ Monetary columns share the order currency. Components explicitly denominated in 
 | **Edge būsena** | `In review` (versija `1.0.0`) |
 | **Gumroad permalink** | `order-exporter-pro` |
 | **Gumroad internal product ID** | `7CFbGQB_lHEadDKx9zBZyQ==` (įrašytas į `popup.js`) |
+| **Firefox Add-ons (AMO) ID** | `order-exporter@silentsoftware.dev` (paketas `order-exporter/order-exporter-firefox.zip`, generuojamas per `node scripts/release-prep.mjs order-exporter`) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/372a9dbfdaca4aca3bcfd0165bd0386a` |
 
 ---
@@ -184,6 +185,9 @@ No user, financial, order, or browsing data is ever sold, tracked, or transferre
   2. Click the Key icon in the top-right corner of the popup.
   3. Paste the License Key shown above and click "✓".
   ```
+- **Gumroad Discover (`Share` tab - REQUIRED for search visibility):**
+  - **Category:** `Software Development -> Software & Plugins`
+  - **Tags (5):** `chrome extension, invoice exporter, order history, bookkeeping, expense tracking`
 
 ---
 
@@ -194,10 +198,10 @@ No user, financial, order, or browsing data is ever sold, tracked, or transferre
 | `icon16.png` | `16x16` | RGBA | Extension package (`manifest.json`) |
 | `icon48.png` | `48x48` | RGBA | Extension package (`manifest.json`) |
 | `icon128.png` | `128x128` | RGBA | Extension package (`manifest.json`) |
-| `img/store_icon_128x128.png` | `128x128` | RGBA (`96x96` + `16px` pad) | Chrome Web Store -> Store icon |
+| `img/store_icon_128x128.png` | `128x128` | RGBA (`96x96` + `16px` pad) | Chrome Store Icon & Edge Extension Logo |
 | `img/store_screenshot_1_1280x800.png` | `1280x800` | 24-bit RGB (no alpha) | Chrome & Edge -> Screenshot 1 |
 | `img/store_screenshot_2_1280x800.png` | `1280x800` | 24-bit RGB (no alpha) | Chrome & Edge -> Screenshot 2 |
 | `img/small_promo_440x280.png` | `440x280` | 24-bit RGB (no alpha) | Chrome Small Promo & Edge Promo Tile |
-| `img/marquee_promo_1400x560.png` | `1400x560` | 24-bit RGB (no alpha) | Chrome -> Marquee Promo Tile |
+| `img/marquee_promo_1400x560.png` | `1400x560` | 24-bit RGB (no alpha) | Chrome Marquee Promo & Edge Large Promo Tile |
 | `img/gumroad_thumbnail_800x800.png` | `800x800` | 24-bit RGB | Gumroad -> Thumbnail |
 | `img/gumroad_cover_1280x720.png` | `1280x720` | 24-bit RGB | Gumroad -> Cover |

@@ -1,5 +1,5 @@
 const FREE_ORDER_LIMIT = 15;
-// Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see OPENCODE_TASK.md)
+// Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see PUBLISH_GUIDE.md)
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/order-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = '7CFbGQB_lHEadDKx9zBZyQ==';
 const LICENSE_SCOPE = GUMROAD_PRODUCT_ID || 'development';
@@ -164,8 +164,14 @@ document.getElementById('help-append').textContent = t.appendDesc;
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
+function safeLocalGet(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+function safeLocalSet(key, val) {
+  try { localStorage.setItem(key, val); } catch (_) {}
+}
 let isPro = false;
-let helpOpen = localStorage.getItem('order_exporter_help') === '1';
+let helpOpen = safeLocalGet('order_exporter_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
 let pageOrders = [];
@@ -283,7 +289,7 @@ filterBtns.forEach(btn => {
 btnHelp.addEventListener('click', () => {
   helpOpen = !helpOpen;
   if (helpOpen) proOpen = false;
-  localStorage.setItem('order_exporter_help', helpOpen ? '1' : '0');
+  safeLocalSet('order_exporter_help', helpOpen ? '1' : '0');
   syncPanels();
 });
 
@@ -495,7 +501,7 @@ btnCsv.addEventListener('click', () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 btnCopy.addEventListener('click', async () => {

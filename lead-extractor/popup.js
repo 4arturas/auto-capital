@@ -146,8 +146,14 @@ document.getElementById('help-append').textContent = t.appendDesc;
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
-let isPro = localStorage.getItem('lead_extractor_pro') === '1';
-let helpOpen = localStorage.getItem('lead_extractor_help') === '1';
+function safeLocalGet(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+function safeLocalSet(key, val) {
+  try { localStorage.setItem(key, val); } catch (_) {}
+}
+let isPro = safeLocalGet('lead_extractor_pro') === '1';
+let helpOpen = safeLocalGet('lead_extractor_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
 let pageLeads = [];
@@ -270,7 +276,7 @@ filterBtns.forEach(btn => {
 btnHelp.addEventListener('click', () => {
   helpOpen = !helpOpen;
   if (helpOpen) proOpen = false;
-  localStorage.setItem('lead_extractor_help', helpOpen ? '1' : '0');
+  safeLocalSet('lead_extractor_help', helpOpen ? '1' : '0');
   syncPanels();
 });
 
@@ -323,7 +329,8 @@ async function verifyLicenseKey(key) {
   if (!cleanKey) return false;
 
   if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase())) {
-    return (await chrome.management?.getSelf())?.installType === 'development';
+    const self = await chrome.management?.getSelf?.().catch(() => null);
+    return !GUMROAD_PRODUCT_ID || self?.installType === 'development';
   }
 
   const response = await fetch('https://api.gumroad.com/v2/licenses/verify', {

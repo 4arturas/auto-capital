@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Safe Anti-Ban Commercial Website Testing Suite for `opencode` & Developers.
+ * Safe Anti-Ban Commercial Website Testing Suite for AI Agents & Developers.
  *
  * WHY THIS EXISTS:
  * Strict commercial websites (Amazon, Booking, Zillow, LinkedIn, Etsy, Trustpilot, Stripe, etc.)
@@ -10,14 +10,14 @@
  *
  * THIS TOOL PROVIDES 3 ZERO-BAN TESTING MODES:
  *
- * 1) `--archetypes` (Default in CI / automated OpenCode check — 100% OFFLINE, 0 network requests):
+ * 1) `--archetypes` (Default in CI / automated agent check — 100% OFFLINE, 0 network requests):
  *    Spins up complex, realistic commercial DOM archetypes (Marketplace Search/Deals, Hotel/OTA
  *    Booking Grid, Real Estate Portal Map+Cards, Professional Profile Directory, Verified Review
  *    Feed, SaaS Billing & Retail Order History) over 127.0.0.1 with ALL external internet blocked,
  *    and runs all 6 real MV3 extensions (staged popup + CSV + TSV + filters) against them.
  *
  * 2) `--cdp-inspect [--port 9222] [--ext <slug>]` (Passive Read-Only Human Tab Inspector):
- *    Connects over CDP to the user's ALREADY OPEN normal browser (`~/.opencode-browser-profile` or
+ *    Connects over CDP to the user's ALREADY OPEN normal browser (`~/.auto-capital-browser-profile` or
  *    regular Chrome/Brave with `--remote-debugging-port=9222`) where a human manually opened any
  *    commercial tab (Amazon, Booking, Zillow, LinkedIn, etc.).
  *    SAFETY GUARANTEES:

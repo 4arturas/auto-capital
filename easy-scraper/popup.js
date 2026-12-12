@@ -171,8 +171,14 @@ const helpModeIconEl = document.getElementById('help-mode-icon');
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
-let isPro = localStorage.getItem('easy_scraper_pro') === LICENSE_SCOPE;
-let helpOpen = localStorage.getItem('easy_scraper_help') === '1';
+function safeLocalGet(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+function safeLocalSet(key, val) {
+  try { localStorage.setItem(key, val); } catch (_) {}
+}
+let isPro = safeLocalGet('easy_scraper_pro') === LICENSE_SCOPE;
+let helpOpen = safeLocalGet('easy_scraper_help') === '1';
 let proOpen = false;
 let scannedPage = { type: 'none', rows: [], headerRowCount: 0 };
 let copying = false;
@@ -221,7 +227,7 @@ syncPanels();
 btnHelp.addEventListener('click', () => {
   helpOpen = !helpOpen;
   if (helpOpen) proOpen = false;
-  localStorage.setItem('easy_scraper_help', helpOpen ? '1' : '0');
+  safeLocalSet('easy_scraper_help', helpOpen ? '1' : '0');
   syncPanels();
 });
 
@@ -273,7 +279,7 @@ proForm.addEventListener('submit', async event => {
   try {
     const ok = await verifyLicenseKey(proInput.value);
     if (ok) {
-      localStorage.setItem('easy_scraper_pro', LICENSE_SCOPE);
+      safeLocalSet('easy_scraper_pro', LICENSE_SCOPE);
       isPro = true;
       proInput.value = '';
       if (proForm.contains(document.activeElement)) btnPro.focus();
@@ -356,7 +362,7 @@ btnCsv.addEventListener('click', () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 btnCopy.addEventListener('click', async () => {

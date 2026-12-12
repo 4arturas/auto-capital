@@ -17,9 +17,11 @@ echo "✅ Sėkmingai sukurtas: $(pwd)/easy-scraper.zip"
 | **Chrome Web Store ID** | `oejpnpkomjknngkoppafigbbnkhiclah` |
 | **Edge Product ID (Partner Center)** | `113c6a7b-1968-4d32-8b1a-64e3e7203862` |
 | **Edge Store ID / CRX ID** | `0RDCKF5GM20F` / `hdilpjcejfdghgdnlpaknefhgfmikdpk` |
-| **Edge būsena** | `v1.1.0 Live` / `UPDATE v1.1.1 In review` (2026-12-11) |
+| **Chrome Web Store būsena** | `v1.1.1 Published - public` (2026-12-11) |
+| **Edge būsena** | `v1.1.1 Live` (patikrinta 2026-12-12) |
 | **Gumroad permalink** | `unptmq` |
 | **Gumroad internal product ID** | `oonvDqnDc_DQeaC7upUTBw==` (įrašytas į `popup.js`) |
+| **Firefox Add-ons (AMO) ID** | `easy-scraper@silentsoftware.dev` (paketas `easy-scraper/easy-scraper-firefox.zip`, generuojamas per `node scripts/release-prep.mjs easy-scraper`) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/cff4b3bd941edb11fdb123b51dd20b01` |
 
 ---
@@ -139,3 +141,10 @@ The tests use synthetic pages and mock the Gumroad API. Increase the manifest ve
 
 Microsoft:
 https://partner.microsoft.com/en-us/dashboard/microsoftedge/113c6a7b-1968-4d32-8b1a-64e3e7203862/packages
+
+---
+
+## Gumroad Discover (`Share` skirtukas)
+
+- **Category:** `Software Development -> Software & Plugins`
+- **Tags (5):** `chrome extension, web scraper, table to csv, data extraction, excel export`

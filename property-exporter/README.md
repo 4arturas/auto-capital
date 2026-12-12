@@ -1,4 +1,4 @@
-# Property Exporter (Chrome & Microsoft Edge Extension)
+# Property Exporter (Chrome, Microsoft Edge & Firefox Extension)
 
 ```bash
 ### Supakuoti `property-exporter.zip` (Chrome Web Store / Edge Add-ons)
@@ -26,9 +26,10 @@ echo "Sekmingai sukurtas: $(pwd)/property-exporter.zip"
 | **Chrome Web Store būsena** | `Draft` — listing (aprašymas, kategorija, 6 kalbos, 5 paveikslai) ir privacy forma užpildyti; `Submit for review` blokuoja 3 plėtinių limitas |
 | **Edge Product ID (Partner Center)** | `4b0f7c37-0c84-4bcb-9f35-32a3be8cfb71` |
 | **Edge Store ID / CRX ID** | `0RDCKF2SS9LM` / `aoomejnmlpkhgdmlpejlngdbnlkconog` |
-| **Edge būsena** | `In review` (versija `1.0.0`) |
+| **Edge būsena** | `v1.0.0 Live` (reikia pridėti 1-ą raktažodį `real estate exporter` ir `Large promo`, žr. `STORE_FIXES.md`) |
 | **Gumroad permalink** | `property-exporter-pro` |
 | **Gumroad internal product ID** | `I1j5QviaVHPxCXEbuA0kqw==` (įrašytas į `popup.js`) |
+| **Firefox Add-ons (AMO) ID** | `property-exporter@silentsoftware.dev` (paketas `property-exporter/property-exporter-firefox.zip`, generuojamas per `node scripts/release-prep.mjs property-exporter`) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/943d87a52c2c349cbc2b89a4b3f8b8be` |
 
 ---
@@ -177,6 +178,9 @@ No user, property, or browsing data is ever sold, tracked, or transferred to thi
   2. Click the Key icon in the top-right corner of the popup.
   3. Paste the License Key shown above and click "✓".
   ```
+- **Gumroad Discover (`Share` tab - REQUIRED for search visibility):**
+  - **Category:** `Software Development -> Software & Plugins`
+  - **Tags (5):** `chrome extension, real estate, property comps, rental analysis, csv exporter`
 
 ---
 
@@ -187,10 +191,10 @@ No user, property, or browsing data is ever sold, tracked, or transferred to thi
 | `icon16.png` | `16x16` | RGBA | Extension package (`manifest.json`) |
 | `icon48.png` | `48x48` | RGBA | Extension package (`manifest.json`) |
 | `icon128.png` | `128x128` | RGBA | Extension package (`manifest.json`) |
-| `img/store_icon_128x128.png` | `128x128` | RGBA (`96x96` + `16px` pad) | Chrome Web Store -> Store icon |
+| `img/store_icon_128x128.png` | `128x128` | RGBA (`96x96` + `16px` pad) | Chrome Store Icon & Edge Extension Logo |
 | `img/store_screenshot_1_1280x800.png` | `1280x800` | 24-bit RGB (no alpha) | Chrome & Edge -> Screenshot 1 |
 | `img/store_screenshot_2_1280x800.png` | `1280x800` | 24-bit RGB (no alpha) | Chrome & Edge -> Screenshot 2 |
 | `img/small_promo_440x280.png` | `440x280` | 24-bit RGB (no alpha) | Chrome Small Promo & Edge Promo Tile |
-| `img/marquee_promo_1400x560.png` | `1400x560` | 24-bit RGB (no alpha) | Chrome -> Marquee Promo Tile |
+| `img/marquee_promo_1400x560.png` | `1400x560` | 24-bit RGB (no alpha) | Chrome Marquee Promo & Edge Large Promo Tile |
 | `img/gumroad_thumbnail_800x800.png` | `800x800` | 24-bit RGB | Gumroad -> Thumbnail |
 | `img/gumroad_cover_1280x720.png` | `1280x720` | 24-bit RGB | Gumroad -> Cover |

@@ -1,4 +1,4 @@
-# Lead Extractor (Chrome & Microsoft Edge Extension)
+# Lead Extractor (Chrome, Microsoft Edge & Firefox Extension)
 
 ```bash
 ### Supakuoti `lead-extractor.zip` (Chrome Web Store / Edge Add-ons)
@@ -31,12 +31,13 @@ The scan ignores hidden contact data and code samples. CSV and clipboard exports
 | Kanālas | Reikšmė |
 |---|---|
 | **Chrome Web Store ID** | `pejfcfdcamfmmgmcmiogklcehbfdfdmc` |
-| **Chrome Web Store būsena** | `Pending review` (pateikta 2026-12-09, auto-publish įjungtas) |
+| **Chrome Web Store būsena** | `v1.0.1 Published - public` (2026-12-11) |
 | **Edge Product ID (Partner Center)** | `c557144c-7b24-4cd8-aa81-02bb0811c3cc` |
 | **Edge Store ID / CRX ID** | `0RDCKF0HBH09` / `ahdcbggnondfjpogamnnhmhbmimhcflf` |
-| **Edge būsena** | `v1.0.0 Live` / `UPDATE v1.0.1 In review` (pateikta 2026-12-11) |
+| **Edge būsena** | `v1.0.1 Live` (patikrinta 2026-12-12) |
 | **Gumroad permalink** | `lead-extractor-pro` |
 | **Gumroad internal product ID** | `v6GdedvLfG2IGyvfyx43NQ==` (įrašytas į `popup.js`) |
+| **Firefox Add-ons (AMO) ID** | `lead-extractor@silentsoftware.dev` (paketas `lead-extractor/lead-extractor-firefox.zip`, generuojamas per `node scripts/release-prep.mjs lead-extractor`) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/0c42f3c0fb4ba728bbb128e9df60e8d9` |
 
 ---
@@ -183,6 +184,9 @@ No user, contact, or browsing data is ever sold, tracked, or transferred to thir
   2. Click the Key icon in the top-right corner of the popup.
   3. Paste the License Key shown above and click "✓".
   ```
+- **Gumroad Discover (`Share` tab - REQUIRED for search visibility):**
+  - **Category:** `Software Development -> Software & Plugins`
+  - **Tags (5):** `chrome extension, lead generation, email extractor, contact scraper, b2b sales`
 
 ---
 
@@ -193,10 +197,10 @@ No user, contact, or browsing data is ever sold, tracked, or transferred to thir
 | `icon16.png` | `16x16` | RGBA | Extension package (`manifest.json`) |
 | `icon48.png` | `48x48` | RGBA | Extension package (`manifest.json`) |
 | `icon128.png` | `128x128` | RGBA | Extension package (`manifest.json`) |
-| `img/store_icon_128x128.png` | `128x128` | RGBA (`96x96` + `16px` pad) | Chrome Web Store -> Store icon |
+| `img/store_icon_128x128.png` | `128x128` | RGBA (`96x96` + `16px` pad) | Chrome Store Icon & Edge Extension Logo |
 | `img/store_screenshot_1_1280x800.png` | `1280x800` | 24-bit RGB (no alpha) | Chrome & Edge -> Screenshot 1 |
 | `img/store_screenshot_2_1280x800.png` | `1280x800` | 24-bit RGB (no alpha) | Chrome & Edge -> Screenshot 2 |
 | `img/small_promo_440x280.png` | `440x280` | 24-bit RGB (no alpha) | Chrome Small Promo & Edge Promo Tile |
-| `img/marquee_promo_1400x560.png` | `1400x560` | 24-bit RGB (no alpha) | Chrome -> Marquee Promo Tile |
+| `img/marquee_promo_1400x560.png` | `1400x560` | 24-bit RGB (no alpha) | Chrome Marquee Promo & Edge Large Promo Tile |
 | `img/gumroad_thumbnail_800x800.png` | `800x800` | 24-bit RGB | Gumroad -> Thumbnail |
 | `img/gumroad_cover_1280x720.png` | `1280x720` | 24-bit RGB | Gumroad -> Cover |

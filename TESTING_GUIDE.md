@@ -1,6 +1,6 @@
-# Instrukcija `opencode` agentui - Automatinis Playwright MV3 PRO E2E ir Saugus Anti-Ban Komerciniu Svetainiu Testavimas
+# Testavimo Gidas (`TESTING_GUIDE.md`) - Automatinis Playwright MV3 PRO E2E ir Saugus Anti-Ban Komerciniu Svetainiu Testavimas
 
-Sis failas apraso visa **`auto-capital`** visu 6 pletiniu testavimo architektura **`opencode` CLI** agentui ir kurejui:
+Sis failas apraso visa **`auto-capital`** visu 6 pletiniu testavimo architektura bet kuriam **DI agentui / harness'ui** ir kurejui:
 1. Greitus regresinius varikliu ir `popup.js` testus (`tests/e2e/*.test.cjs`).
 2. Pilnus Playwright MV3 narsykles E2E rinkinius (`tests/e2e/*.e2e.mjs`).
 3. **3 lygiu saugu (Zero-Ban) komerciniu svetainiu su griezta botu apsauga testavima** (`tests/e2e/safe-commercial-test.mjs` - Amazon, Booking, Zillow, LinkedIn, Trustpilot, Stripe ir pan. be jokios IP ar paskyros blokavimo rizikos).
@@ -12,8 +12,9 @@ Sis failas apraso visa **`auto-capital`** visu 6 pletiniu testavimo architektura
 Paleidziama is repozitorijos saknies (jei `tests/e2e/node_modules` dar nera: `cd tests/e2e && npm install && npx playwright install chromium`):
 
 ```bash
-# 1. Pre-publish auditas ir visu 6 .zip pakuociu sugeneravimas
+# 1. Pre-publish auditas ir visu 6 Chromium (<slug>.zip) + Firefox AMO (<slug>-firefox.zip) pakuociu sugeneravimas
 node scripts/release-prep.mjs
+node --test --test-force-exit tests/e2e/release-and-commercial.test.cjs
 
 # 2. Greiti unit / regresiniai varikliu ir licenciju testai (su --test-force-exit del Edge proceso)
 node --test --test-force-exit tests/e2e/easy-scraper.test.cjs
@@ -50,7 +51,7 @@ Produkciniai `manifest.json` failai naudoja tik minimalius parduotuviu leidimus 
 
 ---
 
-## 3. Kaip `opencode` saugiai testuoja tikras komercines svetaines su griezta botu apsauga (Amazon, Booking, Zillow, LinkedIn ir kt.)
+## 3. Kaip saugiai testuoti tikras komercines svetaines su griezta botu apsauga (Amazon, Booking, Zillow, LinkedIn ir kt.)
 
 ### Kodel negalima naudoti iprasto headless crawlerio?
 Didziosios komercines platformos (Amazon, Booking.com, Zillow, LinkedIn, Etsy, eBay, Trustpilot, Airbnb) tikrina:
@@ -73,9 +74,9 @@ node tests/e2e/safe-commercial-test.mjs --archetypes
   - Paskyros uzsakymu bei PVM PDF saskaitu lentele su Paid / Delivered / Refunded statusais (`order-exporter`).
 
 ### Rezimas 2: `--cdp-inspect` (Pasyvus Read-Only skaitymas is JAU atidaryto zmogaus narsykles tabo)
-Kai kurejas ar `opencode` nori patikrinti pletini ant **tikro gyvo Amazon, Booking, Zillow ar LinkedIn puslapio**:
-1. Naudojama jau veikianti normali darbalaukio Chrome/Brave narsykle su `--remote-debugging-port=9222` (pvz. `~/.opencode-browser-profile`), kurioje **zmogus iprastai atsidare 1 puslapi** (su savo normaliu TLS fingerprintu ir sesija).
-2. `opencode` paleidzia:
+Kai kurejas ar DI agentas nori patikrinti pletini ant **tikro gyvo Amazon, Booking, Zillow ar LinkedIn puslapio**:
+1. Naudojama jau veikianti normali darbalaukio Chrome/Brave narsykle su `--remote-debugging-port=9222` (pvz. `~/.auto-capital-browser-profile`), kurioje **zmogus iprastai atsidare 1 puslapi** (su savo normaliu TLS fingerprintu ir sesija).
+2. Kurejas arba DI agentas paleidzia:
    ```bash
    node tests/e2e/safe-commercial-test.mjs --cdp-inspect --port 9222
    # arba tik vienam pletiniui:
@@ -89,7 +90,7 @@ Kai kurejas ar `opencode` nori patikrinti pletini ant **tikro gyvo Amazon, Booki
    - **Narsykle lieka atidaryta:** `browser.close()` ant CDP tik atjungia Playwright lizda ir neuzdaro vartotojo langu.
 
 ### Rezimas 3: `--capture` + `--replay` („Issaugok 1 karta -> Testuok 1000 kartu Offline“)
-Tai geriausias budas `opencode` agentui taisyti DOM bugus (TDD) ant tikru Amazon / Zillow / Booking puslapiu nesikreipiant i svetaine antra karta:
+Tai geriausias budas DI agentui taisyti DOM bugus (TDD) ant tikru Amazon / Zillow / Booking puslapiu nesikreipiant i svetaine antra karta:
 1. **Variantas 3A (automatinis DOM snapshot is atidaryto CDP tabo):**
    ```bash
    node tests/e2e/safe-commercial-test.mjs --capture --port 9222
@@ -102,3 +103,21 @@ Tai geriausias budas `opencode` agentui taisyti DOM bugus (TDD) ant tikru Amazon
    node tests/e2e/safe-commercial-test.mjs --replay
    ```
    Skriptas iskoduoja `.html` bei `.mhtml` failus, uzblokuoja bet koki isorini tinkla (`route.abort()`), pakelia tikra MV3 pletini, patikrina `popup.html` skaitiklius, atsisiuncia CSV ir patikrina kiekvieno langelio higiena!
+
+---
+
+## 4. Gyvu parduotuviu metaduomenu ir CRX paketu auditas be prisijungimo (Post-Publish Audit)
+
+Bet kuris DI agentas (net ir kompiuteryje be asmeniniu CWS / Edge / Gumroad prisijungimo sesiju) gali ir privalo patikrinti realiai publikuotus pletinius per viesus parduotuviu endpointus:
+
+1. **Microsoft Edge Add-ons raktazodziu (7/7) ir paveiksleliu patikra:**
+   - Endpointas: `https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/<edgeCrxId>?hl=en-US&gl=US`
+   - Tikrinami laukai: `version`, `searchKeywords` (privalo buti lygiai 7 frazes, patikrinti ar nedingo 1-asis raktazodis!), `screenshots` (2 vnt.), `smallPromoTile` ir `largePromoTile` (`1400x560`).
+2. **Gumroad vitrinos, `GUMROAD_PRODUCT_ID` ir `Discover` zymu patikra:**
+   - Produkto puslapis `https://arturian534.gumroad.com/l/<permalink>` -> `data-page` JSON: `props.product.id` privalo tiksliai (case-sensitive!) sutapti su `<slug>/popup.js` `GUMROAD_PRODUCT_ID`; `price_cents === 999`; `is_licensed === true`; `covers.length === 1`; `description_html` neturi tureti dubliuoto `<img`.
+   - Profilio puslapis `https://arturian534.gumroad.com/` -> `data-page` JSON: kiekvienas is 6 produktu turi tureti po 5 `tags_data` zymas (nustatomos per `Share -> Gumroad Discover`), o profilyje neturi buti pasalinio nemokamo produkto.
+   - Licenciju endpointas `POST https://api.gumroad.com/v2/licenses/verify` (atpazista produkta; pastaba: 404 su netikru raktu neirodo `product_id` raidziu registro teisingumo - visada lygink su `data-page` `props.product.id`).
+3. **Gyvu CWS ir Edge CRX binaru patikra:**
+   - CWS CRX URL: `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=131.0.0.0&acceptformat=crx2,crx3&x=id%3D<cwsId>%26uc`
+   - Edge CRX URL: `https://edge.microsoft.com/extensionwebstorebase/v1/crx?response=redirect&x=id%3D<edgeCrxId>%26installsource%3Dondemand%26uc`
+   - Nuskaitomas binaras, surandama ZIP antraste `PK\x03\x04` (`0x504b0304`), isskleidziamas `manifest.json` bei `popup.js` ir sulyginama su lokalia repozitorija.

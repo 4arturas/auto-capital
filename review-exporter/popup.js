@@ -1,5 +1,5 @@
 const FREE_REVIEW_LIMIT = 15;
-// Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see OPENCODE_TASK.md)
+// Replace <permalink> and <internal_gumroad_product_id> right after creating the Gumroad product (see PUBLISH_GUIDE.md)
 const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/review-exporter-pro?wanted=true';
 const GUMROAD_PRODUCT_ID = 'P0doLp32ffr9BLihwozizw==';
 const MASTER_DEV_KEYS = ['PRO-2026', 'SILENT-PRO'];
@@ -158,8 +158,14 @@ document.getElementById('help-append').textContent = t.appendDesc;
 btnBuy.href = CHECKOUT_URL;
 btnBuy.textContent = t.buyBtn;
 
+function safeLocalGet(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+function safeLocalSet(key, val) {
+  try { localStorage.setItem(key, val); } catch (_) {}
+}
 let isPro = false;
-let helpOpen = localStorage.getItem('review_exporter_help') === '1';
+let helpOpen = safeLocalGet('review_exporter_help') === '1';
 let proOpen = false;
 let activeFilter = 'all';
 let pageReviews = [];
@@ -272,7 +278,7 @@ filterBtns.forEach(btn => {
 btnHelp.addEventListener('click', () => {
   helpOpen = !helpOpen;
   if (helpOpen) proOpen = false;
-  localStorage.setItem('review_exporter_help', helpOpen ? '1' : '0');
+  safeLocalSet('review_exporter_help', helpOpen ? '1' : '0');
   syncPanels();
 });
 
@@ -460,7 +466,7 @@ btnCsv.addEventListener('click', () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 btnCopy.addEventListener('click', async () => {

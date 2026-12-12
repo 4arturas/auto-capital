@@ -2,13 +2,16 @@
 /**
  * Cross-platform Release Readiness Auditor & Store ZIP Packager for `auto-capital`.
  *
- * Works identically on Windows and Linux with ZERO external npm or Python dependencies
- * (builds standard PKZIP Deflate archives using Node built-in `node:zlib`).
+ * Builds both Chromium (<slug>/<slug>.zip for Chrome Web Store & Microsoft Edge Add-ons)
+ * and Mozilla Firefox (<slug>/<slug>-firefox.zip for addons.mozilla.org / AMO)
+ * with ZERO external npm or Python dependencies (deterministic PKZIP Deflate via `node:zlib`).
  *
  * Usage:
- *   node scripts/release-prep.mjs                     # Audit & package all 6 extensions
- *   node scripts/release-prep.mjs catalog-exporter    # Audit & package one extension
- *   node scripts/release-prep.mjs --check-only        # Audit without writing .zip files
+ *   node scripts/release-prep.mjs                              # Audit & build Chromium + Firefox .zip for all 6
+ *   node scripts/release-prep.mjs catalog-exporter             # Audit & build Chromium + Firefox .zip for one
+ *   node scripts/release-prep.mjs --target firefox             # Build only <slug>-firefox.zip packages
+ *   node scripts/release-prep.mjs --target chromium            # Build only Chromium <slug>.zip packages
+ *   node scripts/release-prep.mjs --check-only                 # Audit without writing .zip files
  *   node scripts/release-prep.mjs catalog-exporter --set-gumroad <product_id> [--permalink <slug>]
  */
 import fs from 'node:fs';
@@ -21,13 +24,16 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
+const FIREFOX_MIN_VERSION = '140.0';
+const GECKO_ID_RE = /^[a-zA-Z0-9-._]{1,40}@[a-zA-Z0-9-._]{1,39}$/;
+
 const EXTENSIONS = [
-  { slug: 'easy-scraper', engine: 'scraper-engine.js', mode: 'update' },
-  { slug: 'lead-extractor', engine: 'lead-engine.js', mode: 'update' },
-  { slug: 'catalog-exporter', engine: 'catalog-engine.js', mode: 'new' },
-  { slug: 'property-exporter', engine: 'property-engine.js', mode: 'new' },
-  { slug: 'review-exporter', engine: 'review-engine.js', mode: 'new' },
-  { slug: 'order-exporter', engine: 'order-engine.js', mode: 'new' },
+  { slug: 'easy-scraper', engine: 'scraper-engine.js', mode: 'update', geckoId: 'easy-scraper@silentsoftware.dev' },
+  { slug: 'lead-extractor', engine: 'lead-engine.js', mode: 'update', geckoId: 'lead-extractor@silentsoftware.dev' },
+  { slug: 'catalog-exporter', engine: 'catalog-engine.js', mode: 'new', geckoId: 'catalog-exporter@silentsoftware.dev' },
+  { slug: 'property-exporter', engine: 'property-engine.js', mode: 'new', geckoId: 'property-exporter@silentsoftware.dev' },
+  { slug: 'review-exporter', engine: 'review-engine.js', mode: 'new', geckoId: 'review-exporter@silentsoftware.dev' },
+  { slug: 'order-exporter', engine: 'order-engine.js', mode: 'new', geckoId: 'order-exporter@silentsoftware.dev' },
 ];
 
 const BANNED_STORE_BRANDS_RE =
@@ -156,6 +162,56 @@ function readZipEntryNames(buf) {
   return names;
 }
 
+function verifyZipExternally(zipOut, expectedFiles, errors) {
+  let extVerified = false;
+  for (const pyCmd of ['python3', 'python']) {
+    const pyRes = spawnSync(
+      pyCmd,
+      ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("|".join(z.namelist()))', zipOut],
+      { encoding: 'utf8' }
+    );
+    if (pyRes.status === 0) {
+      if (pyRes.stdout.trim() !== expectedFiles.join('|')) {
+        errors.push(`External python zipfile namelist mismatch for ${path.basename(zipOut)}: ${pyRes.stdout.trim()}`);
+      }
+      extVerified = true;
+      break;
+    }
+  }
+  if (!extVerified) {
+    const tarRes = spawnSync('tar', ['-tf', zipOut], { encoding: 'utf8' });
+    if (tarRes.status === 0) {
+      const listed = tarRes.stdout.trim().split(/\r?\n/).map(s => s.trim());
+      if (JSON.stringify(listed) !== JSON.stringify(expectedFiles)) {
+        errors.push(`External tar -tf namelist mismatch for ${path.basename(zipOut)}: ${listed.join(',')}`);
+      }
+      extVerified = true;
+    }
+  }
+  if (!extVerified) {
+    const unzipRes = spawnSync('unzip', ['-t', zipOut], { encoding: 'utf8' });
+    if (unzipRes.status === 0) extVerified = true;
+  }
+  if (!extVerified) {
+    errors.push('No external ZIP verifier available (python3/python/tar/unzip)');
+  }
+}
+
+function buildFirefoxManifest(manifest, geckoId) {
+  return {
+    ...manifest,
+    browser_specific_settings: {
+      gecko: {
+        id: geckoId,
+        strict_min_version: FIREFOX_MIN_VERSION,
+        data_collection_permissions: {
+          required: ['none'],
+        },
+      },
+    },
+  };
+}
+
 function inspectPng(filePath) {
   if (!fs.existsSync(filePath)) return { exists: false };
   const buf = fs.readFileSync(filePath);
@@ -193,24 +249,45 @@ function updateGumroadConfig(extSlug, productId, permalink) {
   console.log(`[UPDATED] ${extSlug}/popup.js -> GUMROAD_PRODUCT_ID='${productId}'${permalink ? `, permalink='${permalink}'` : ''}`);
 }
 
-function auditAndPackage(extCfg, { checkOnly = false } = {}) {
-  const { slug, engine, mode } = extCfg;
+function writeAndVerifyArchive(outPath, entries, expectedNames, errors) {
+  const zipBuf = buildZipBuffer(entries);
+  const verifiedNames = readZipEntryNames(zipBuf);
+  if (JSON.stringify(verifiedNames) !== JSON.stringify(expectedNames)) {
+    errors.push(`ZIP entry mismatch (${path.basename(outPath)}): ${verifiedNames.join(',')}`);
+    return 0;
+  }
+  fs.writeFileSync(outPath, zipBuf);
+  verifyZipExternally(outPath, expectedNames, errors);
+  return zipBuf.length;
+}
+
+function auditAndPackage(extCfg, { checkOnly = false, target = 'all' } = {}) {
+  const { slug, engine, mode, geckoId } = extCfg;
   const dir = path.join(ROOT, slug);
   const errors = [];
   const warnings = [];
 
-  // 1. Manifest checks
+  // 1. Manifest checks (Chromium + Mozilla AMO rules)
   const manifestPath = path.join(dir, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   if (manifest.manifest_version !== 3) errors.push('manifest_version must be 3');
+  if (!manifest.name || manifest.name.length < 2 || manifest.name.length > 45) {
+    errors.push(`name length ${manifest.name?.length} must be 2..45 chars for Mozilla AMO compatibility`);
+  }
   if (!manifest.description || manifest.description.length > 132) {
     errors.push(`description length ${manifest.description?.length} exceeds 132 chars`);
   }
   if (manifest.host_permissions?.length) errors.push('production manifest must NOT have host_permissions');
   if (manifest.background) errors.push('production manifest must NOT have background service_worker');
   if ((manifest.permissions || []).includes('tabs')) errors.push('production manifest must NOT request tabs permission');
+  if (manifest.browser_specific_settings) {
+    errors.push('source manifest.json must stay Chromium-clean; Firefox gecko settings are injected into <slug>-firefox.zip');
+  }
+  if (!GECKO_ID_RE.test(geckoId) || geckoId.length > 80) {
+    errors.push(`Invalid Firefox gecko.id: ${geckoId}`);
+  }
 
-  // 2. JS syntax + clean staging marker check
+  // 2. JS syntax + clean staging marker + Firefox popup compatibility check
   for (const jsFile of ['popup.js', engine]) {
     const full = path.join(dir, jsFile);
     const code = fs.readFileSync(full, 'utf8');
@@ -224,12 +301,21 @@ function auditAndPackage(extCfg, { checkOnly = false } = {}) {
     }
   }
 
-  // 3. Gumroad readiness check
+  // 3. Gumroad & Firefox download/storage readiness check
   const popupCode = fs.readFileSync(path.join(dir, 'popup.js'), 'utf8');
   const pid = (popupCode.match(/GUMROAD_PRODUCT_ID\s*=\s*['"]([^'"]*)['"]/) || [])[1] ?? '';
   const checkout = (popupCode.match(/CHECKOUT_URL\s*=\s*['"]([^'"]*)['"]/) || [])[1] ?? '';
   if (!checkout.endsWith('?wanted=true')) {
     errors.push(`CHECKOUT_URL must end with ?wanted=true (got ${checkout})`);
+  }
+  if (/^\s*URL\.revokeObjectURL\(/m.test(popupCode)) {
+    errors.push('popup.js calls synchronous URL.revokeObjectURL(); use setTimeout(() => URL.revokeObjectURL(url), 1000) for Firefox');
+  }
+  if (/\blocalStorage\.(getItem|setItem)\(/.test(popupCode.replace(/function safeLocal[\s\S]*?\n\}/g, ''))) {
+    errors.push('popup.js accesses localStorage directly outside safeLocalGet/safeLocalSet wrapper');
+  }
+  if (!popupCode.includes('return localStorage.getItem(key);') || !popupCode.includes('localStorage.setItem(key, val);')) {
+    errors.push('popup.js missing working safeLocalGet/safeLocalSet localStorage implementation');
   }
   if (!pid) {
     warnings.push('GUMROAD_PRODUCT_ID is empty (FREE-only until Gumroad product is created & set via --set-gumroad)');
@@ -280,56 +366,36 @@ function auditAndPackage(extCfg, { checkOnly = false } = {}) {
     }
   }
 
-  // 6. Build deterministic 7-file root .zip + independent external reader check
+  // 6. Build deterministic 7-file root .zip packages (Chromium + Firefox AMO)
   const zipFiles = ['manifest.json', 'popup.html', 'popup.js', engine, 'icon16.png', 'icon48.png', 'icon128.png'];
-  let zipOut = null;
-  let zipBytes = 0;
+  let chromiumZipRel = '(not built)';
+  let chromiumZipBytes = 0;
+  let firefoxZipRel = '(not built)';
+  let firefoxZipBytes = 0;
+
   if (errors.length === 0 && !checkOnly) {
-    const entries = zipFiles.map(f => ({
-      name: f,
-      data: fs.readFileSync(path.join(dir, f)),
-    }));
-    const zipBuf = buildZipBuffer(entries);
-    const verifiedNames = readZipEntryNames(zipBuf);
-    if (JSON.stringify(verifiedNames) !== JSON.stringify(zipFiles)) {
-      errors.push(`ZIP entry mismatch: ${verifiedNames.join(',')}`);
-    } else {
-      zipOut = path.join(dir, `${slug}.zip`);
-      fs.writeFileSync(zipOut, zipBuf);
-      zipBytes = zipBuf.length;
-      // Independent OS-level archive parser check (Python zipfile or BSD/Windows tar)
-      let extVerified = false;
-      for (const pyCmd of ['python3', 'python']) {
-        const pyRes = spawnSync(
-          pyCmd,
-          ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("|".join(z.namelist()))', zipOut],
-          { encoding: 'utf8' }
-        );
-        if (pyRes.status === 0) {
-          if (pyRes.stdout.trim() !== zipFiles.join('|')) {
-            errors.push(`External python zipfile namelist mismatch: ${pyRes.stdout.trim()}`);
-          }
-          extVerified = true;
-          break;
-        }
-      }
-      if (!extVerified) {
-        const tarRes = spawnSync('tar', ['-tf', zipOut], { encoding: 'utf8' });
-        if (tarRes.status === 0) {
-          const listed = tarRes.stdout.trim().split(/\r?\n/).map(s => s.trim());
-          if (JSON.stringify(listed) !== JSON.stringify(zipFiles)) {
-            errors.push(`External tar -tf namelist mismatch: ${listed.join(',')}`);
-          }
-          extVerified = true;
-        }
-      }
-      if (!extVerified) {
-        const unzipRes = spawnSync('unzip', ['-t', zipOut], { encoding: 'utf8' });
-        if (unzipRes.status === 0) extVerified = true;
-      }
-      if (!extVerified) {
-        errors.push('No external ZIP verifier available (python3/python/tar/unzip)');
-      }
+    const buildChromium = target === 'all' || target === 'chromium';
+    const buildFirefox = target === 'all' || target === 'firefox';
+
+    if (buildChromium) {
+      const entries = zipFiles.map(f => ({
+        name: f,
+        data: fs.readFileSync(path.join(dir, f)),
+      }));
+      const zipOut = path.join(dir, `${slug}.zip`);
+      chromiumZipBytes = writeAndVerifyArchive(zipOut, entries, zipFiles, errors);
+      if (chromiumZipBytes > 0) chromiumZipRel = `${slug}/${slug}.zip`;
+    }
+
+    if (buildFirefox) {
+      const ffManifestJson = JSON.stringify(buildFirefoxManifest(manifest, geckoId), null, 2) + '\n';
+      const ffEntries = zipFiles.map(f => ({
+        name: f,
+        data: f === 'manifest.json' ? Buffer.from(ffManifestJson, 'utf8') : fs.readFileSync(path.join(dir, f)),
+      }));
+      const ffZipOut = path.join(dir, `${slug}-firefox.zip`);
+      firefoxZipBytes = writeAndVerifyArchive(ffZipOut, ffEntries, zipFiles, errors);
+      if (firefoxZipBytes > 0) firefoxZipRel = `${slug}/${slug}-firefox.zip`;
     }
   }
 
@@ -337,10 +403,13 @@ function auditAndPackage(extCfg, { checkOnly = false } = {}) {
     slug,
     version: manifest.version,
     mode,
+    geckoId,
     gumroadReady: Boolean(pid),
     gumroadProductId: pid || '(empty)',
-    zipPath: zipOut ? `${slug}/${slug}.zip` : '(not built)',
-    zipBytes,
+    zipPath: chromiumZipRel,
+    zipBytes: chromiumZipBytes,
+    firefoxZipPath: firefoxZipRel,
+    firefoxZipBytes,
     errors,
     warnings,
   };
@@ -351,10 +420,18 @@ const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
 const setGumroadIdx = args.indexOf('--set-gumroad');
 const permalinkIdx = args.indexOf('--permalink');
+const targetIdx = args.indexOf('--target');
+const target = targetIdx !== -1 ? args[targetIdx + 1] : 'all';
+if (!['all', 'chromium', 'firefox'].includes(target)) {
+  console.error(`Invalid --target value '${target}'. Expected: all | chromium | firefox`);
+  process.exit(1);
+}
+
 const positional = args.filter((a, i) => {
   if (a.startsWith('--')) return false;
   if (setGumroadIdx !== -1 && i === setGumroadIdx + 1) return false;
   if (permalinkIdx !== -1 && i === permalinkIdx + 1) return false;
+  if (targetIdx !== -1 && i === targetIdx + 1) return false;
   return true;
 });
 
@@ -376,12 +453,16 @@ if (setGumroadIdx !== -1) {
 }
 
 let anyError = false;
-console.log('=== auto-capital Store Release Readiness & Packaging ===');
+console.log(`=== auto-capital Store Release Readiness & Packaging (target: ${target}) ===`);
 for (const cfg of selected) {
-  const res = auditAndPackage(cfg, { checkOnly });
+  const res = auditAndPackage(cfg, { checkOnly, target });
   const status = res.errors.length ? 'FAIL' : res.gumroadReady ? 'READY (PRO+STORE)' : 'READY (AWAITING GUMROAD ID)';
+  const zipSummary = [
+    res.zipBytes ? `${res.zipPath} (${res.zipBytes} B)` : null,
+    res.firefoxZipBytes ? `${res.firefoxZipPath} (${res.firefoxZipBytes} B)` : null,
+  ].filter(Boolean).join(' + ') || '(not built)';
   console.log(
-    `[${status}] ${res.slug} v${res.version} (${res.mode}) | Gumroad ID: ${res.gumroadProductId} | ZIP: ${res.zipPath}${res.zipBytes ? ` (${res.zipBytes} B)` : ''}`
+    `[${status}] ${res.slug} v${res.version} (${res.mode}) | Gumroad ID: ${res.gumroadProductId} | ZIP: ${zipSummary}`
   );
   for (const w of res.warnings) console.log(`   WARN: ${w}`);
   for (const err of res.errors) {

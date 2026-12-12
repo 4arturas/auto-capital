@@ -1,22 +1,24 @@
-# Instrukcija `opencode` agentui - Visu 6 pletiniu saugi patikra ir publikavimas (Gumroad + Chrome Web Store + Edge Add-ons)
+# Publikavimo Gidas (`PUBLISH_GUIDE.md`) - Visu 6 pletiniu saugi patikra ir publikavimas (Gumroad + Chrome Web Store + Edge Add-ons + Firefox AMO)
 
-Sis failas yra pagrindinis zingsnis po zingsnio darbu planas **`opencode` CLI** agentui (ir kurejui namuose), kad visi 6 `auto-capital` repozitorijos pletiniai butu saugiai patikrinti ir supublishinti i **Gumroad**, **Google Chrome Web Store (CWS)** bei **Microsoft Edge Add-ons**.
+Sis failas yra pagrindinis zingsnis po zingsnio darbu planas bet kuriam **DI agentui / harness'ui** ir kurejui, kad visi 6 `auto-capital` repozitorijos pletiniai butu saugiai patikrinti ir supublishinti i **Gumroad**, **Google Chrome Web Store (CWS)**, **Microsoft Edge Add-ons** bei **Mozilla Firefox Add-ons (AMO)**.
+
+> **SVARBU SEKANCIAM AGENTUI (2026-12-12 busena):** visi 6 Gumroad produktai ir Gist puslapiai jau sukurti, Microsoft Edge parduotuveje 5 is 6 pletiniu jau `Live` (1 `In review`), o CWS 2 `Published`, 1 `Pending review` ir 1 `Draft` (blokuoja 3 pletiniu limitas). Pries darant bet kokius veiksmus portaluose **pirmiausia perskaityk [`STORE_FIXES.md`](./STORE_FIXES.md)**, kad nesukurtum dublikatu ir istaisytum ten surasytus raktazodziu / Discover tagu / promo baneriu netikslumus!
 
 Pries pradedamas perskaityk:
 - [`AGENTS.md`](./AGENTS.md) - ypatingai **2.4** (tikras vidinis base64 `GUMROAD_PRODUCT_ID`), **7.2-7.3** (PNG be alpha) ir **9.1-9.9** (CDP sesija ant `9222` porto, CWS kategorijos paspaudimas peles koordinatemis, CWS *Spam and placement* draudimas mineti svetimus prekes zenklus, Edge `filechooser` ir `v6_he-checkbox` shadow DOM niuansai).
-- [`OPENCODE_TEST.md`](./OPENCODE_TEST.md) - automatiniai Playwright MV3 E2E testai ir **3 lygiu saugus anti-ban komerciniu svetainiu testavimas** (`tests/e2e/safe-commercial-test.mjs`).
+- [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) - automatiniai Playwright MV3 E2E testai ir **3 lygiu saugus anti-ban komerciniu svetainiu testavimas** (`tests/e2e/safe-commercial-test.mjs`).
 
 ---
 
-## Greitas starto promptas `opencode` agentui
+## Greitas starto promptas DI agentui (bet kuriam harness'ui)
 
-Paleisk `opencode` repozitorijos saknyje ir paduok:
+Paleisk savo naudojama agenta repozitorijos saknyje ir paduok:
 
 ```text
-Perskaityk OPENCODE_TASK.md, OPENCODE_TEST.md ir AGENTS.md (ypac 9.1-9.9 skiltis).
+Perskaityk PUBLISH_GUIDE.md, TESTING_GUIDE.md ir AGENTS.md (ypac 9.1-9.9 skiltis).
 1) Atsinaujink repo ir prasuk node scripts/release-prep.mjs bei node tests/e2e/safe-commercial-test.mjs --archetypes.
 2) Jei per CDP (127.0.0.1:9222) atidaryti komerciniu svetainiu tabai arba yra issaugotu puslapiu tests/fixtures/commercial/, prasuk saugia pasyvia patikra (--cdp-inspect / --replay) be jokio automatinio naršymo.
-3) Pagal OPENCODE_TASK.md matrica atnaujink jau publikuotus pletinius (easy-scraper v1.1.1, lead-extractor v1.0.1) ir viena po kito pilnai uzregistruok bei supublishink 4 naujus pletinius (catalog-exporter, property-exporter, review-exporter, order-exporter): Gist -> Gumroad EUR 9.99 + internal base64 product.id i popup.js -> node scripts/release-prep.mjs <slug> -> gyva PRO rakto patikra -> Chrome Web Store -> Microsoft Edge Add-ons.
+3) Pagal PUBLISH_GUIDE.md matrica atnaujink jau publikuotus pletinius (easy-scraper v1.1.1, lead-extractor v1.0.1) ir viena po kito pilnai uzregistruok bei supublishink 4 naujus pletinius (catalog-exporter, property-exporter, review-exporter, order-exporter): Gist -> Gumroad EUR 9.99 + internal base64 product.id i popup.js -> node scripts/release-prep.mjs <slug> -> gyva PRO rakto patikra -> Chrome Web Store -> Microsoft Edge Add-ons.
 4) Irasyk visus gautus ID i README.md bei AGENTS.md, sukomitink (be *.zip!) ir atlik git push.
 ```
 
@@ -28,7 +30,7 @@ Visi 6 pletiniai turi MV3 manifestus su minimaliais leidimais, 6 kalbu tamsu UI,
 
 ### A grupe - Jau sukurti parduotuvese (reikia tik ikelti nauja `.zip` paketo versija)
 
-| Aplankas | Nauja versija | Gumroad (`product_id` jau irasytas!) | Chrome Web Store ID | Microsoft Edge Product ID / Store ID | Ka reikia atlikti `opencode` |
+| Aplankas | Nauja versija | Gumroad (`product_id` jau irasytas!) | Chrome Web Store ID | Microsoft Edge Product ID / Store ID | Ka reikia atlikti |
 |:---|:---|:---|:---|:---|:---|
 | `easy-scraper` | `1.1.1` | `unptmq` (`oonvDqnDc_DQeaC7upUTBw==`) | `oejpnpkomjknngkoppafigbbnkhiclah` | `113c6a7b-1968-4d32-8b1a-64e3e7203862` | Sugeneruoti `easy-scraper/easy-scraper.zip` (`v1.1.1`) ir ikelti **Package -> Upload new package** i CWS ir Edge -> **Submit / Publish**. |
 | `lead-extractor` | `1.0.1` | `lead-extractor-pro` (`v6GdedvLfG2IGyvfyx43NQ==`) | `pejfcfdcamfmmgmcmiogklcehbfdfdmc` | `c557144c-7b24-4cd8-aa81-02bb0811c3cc` (`0RDCKF0HBH09`) | Patikrinti CWS ir Edge `v1.0.0` perziuros busena. Jei perziura jau baigta (`Published` / `Live`), ikelti `lead-extractor/lead-extractor.zip` (`v1.0.1`). **Pastaba:** kol `v1.0.0` dar `Pending review` / `In review`, parduotuves naujo paketo ikelti neleidzia - tokiu atveju praleisk iki patvirtinimo ir tesk su B grupe. |
@@ -51,7 +53,7 @@ Visi 6 pletiniai turi MV3 manifestus su minimaliais leidimais, 6 kalbu tamsu UI,
    git pull
    node scripts/release-prep.mjs
    ```
-   *(Skriptas `scripts/release-prep.mjs` veikia tiek Linux, tiek Windows be jokiu papildomu priklausomybiu: patikrina `manifest.json`, JS sintakse, PNG matmenis bei RGB no-alpha sluoksni, CWS prekes zenklu higiena ir sugeneruoja svarius 7 failu `<slug>/<slug>.zip` archyvus.)*
+   *(Skriptas `scripts/release-prep.mjs` veikia tiek Linux, tiek Windows be jokiu papildomu priklausomybiu: patikrina `manifest.json`, JS sintakse, PNG matmenis bei RGB no-alpha sluoksni, CWS prekes zenklu higiena ir sugeneruoja tiek Chromium `<slug>/<slug>.zip`, tiek Firefox AMO `<slug>/<slug>-firefox.zip` archyvus.)*
 
 2. Prasuk automatinius testus ir offline komerciniu maketu patikra (0 isorinio tinklo uzklausu):
    ```bash
@@ -60,8 +62,8 @@ Visi 6 pletiniai turi MV3 manifestus su minimaliais leidimais, 6 kalbu tamsu UI,
 
 3. **Saugus testavimas ant tikru komerciniu svetainiu su griezta botu apsauga (Amazon, Booking, Zillow, LinkedIn ir pan.):**
    - **GRIEZTA SAUGOS TAISYKLE:** Niekada neatidarinek Amazon, Booking, Zillow, LinkedIn ar kitu grieztai saugomu komerciniu svetainiu su `headless` Playwright ir niekada nerasinek automatinio puslapiu vaiksciojimo (`page.goto` ciklu, auto-scroll ar kliku robotu) - tai sukelia Cloudflare / PerimeterX / DataDome IP blokavima arba paskyros sustabdyma!
-   - Vietoje to naudok **vienintelius 2 saugius budus** per `tests/e2e/safe-commercial-test.mjs` (detaliau `OPENCODE_TEST.md` 4 skiltyje):
-     - **Budas A (Pasyvus CDP skaitymas is zmogaus atidaryto tabo):** paleisk kurejo Chrome su `--remote-debugging-port=9222` (`~/.opencode-browser-profile`), paprasyk vartotojo (arba atidaryk ranka iprastame lange) 1 norima puslapi ir paleisk:
+   - Vietoje to naudok **vienintelius 2 saugius budus** per `tests/e2e/safe-commercial-test.mjs` (detaliau `TESTING_GUIDE.md` 4 skiltyje):
+     - **Budas A (Pasyvus CDP skaitymas is zmogaus atidaryto tabo):** paleisk kurejo Chrome su `--remote-debugging-port=9222` (`~/.auto-capital-browser-profile`), paprasyk vartotojo (arba atidaryk ranka iprastame lange) 1 norima puslapi ir paleisk:
        ```bash
        node tests/e2e/safe-commercial-test.mjs --cdp-inspect --port 9222
        ```
@@ -72,9 +74,9 @@ Visi 6 pletiniai turi MV3 manifestus su minimaliais leidimais, 6 kalbu tamsu UI,
        node tests/e2e/safe-commercial-test.mjs --replay
        ```
 
-4. Paleisk dedikuota Chrome profili publikavimui per CDP (`~/.opencode-browser-profile`, port `9222`, zr. `AGENTS.md` 9.1):
+4. Paleisk dedikuota Chrome profili publikavimui per CDP (`~/.auto-capital-browser-profile`, port `9222`, zr. `AGENTS.md` 9.1):
    ```bash
-   google-chrome --user-data-dir="$HOME/.opencode-browser-profile" --profile-directory=Default \
+   google-chrome --user-data-dir="$HOME/.auto-capital-browser-profile" --profile-directory=Default \
      --remote-debugging-port=9222 --remote-allow-origins=* --no-first-run --window-size=1400,1000 &
    curl -s http://127.0.0.1:9222/json/version
    ```
@@ -123,6 +125,7 @@ Vykdyk nuosekliai po viena pletini (`<slug>` is `catalog-exporter`, `property-ex
 3. **Content** skirtuke (KRITISKA):
    - Spausk **`Insert`** -> **`License key`** (kad kiekvienas pirkejas gautu unikalu licencijos rakta).
    - Tiesiai po juo iklijuok 4 eiluciu `Gumroad Content Note` is `<slug>/README.md` 7 skilties -> **Publish and continue**.
+   - **Share** skirtuke (PRIVALOMA Gumroad paieskai): skiltyje **Gumroad Discover** pasirink kategorija `Software Development -> Software & Plugins`, ivesk **5 Tags** is `<slug>/README.md` 7 skilties ir spausk **Save changes** (be sio zingsnio `tags_data` lieka tuscias `[]`!).
 4. Istrauk tikra **vidini base64 `product.id`** (NE permalink!) is vieso produkto puslapio `data-page` JSON objekto:
    ```bash
    curl -sL https://arturian534.gumroad.com/l/<slug>-pro | python3 -c "import sys,re,html,json; m=re.search(r'data-page=\"([^\"]+)\"', sys.stdin.read()); d=json.loads(html.unescape(m.group(1))); print('PRODUCT_ID=', d['props']['product']['id'])"
@@ -169,9 +172,15 @@ Vykdyk nuosekliai po viena pletini (`<slug>` is `catalog-exporter`, `property-ex
 5. **Privacy:** 4 `textarea` is `<slug>/README.md` 4 skilties, Privacy URL = `1 zingsnio` Gist URL, Remote code = `No`, 12 `v6_he-checkbox` (`0-8 = false`, `9-11 = true`) -> `Save & Continue`.
 6. **Store listings** (`Edit details`):
    - **Description:** is `<slug>/README.md` 3 skilties.
-   - **Search terms:** ivesk 7 frazes is `<slug>/README.md` **5 skilties** po viena per `input#last-search-item` + `Enter`.
-   - **Assets:** Small promo (`<slug>/img/small_promo_440x280.png`) + 2 Screenshots (`<slug>/img/store_screenshot_1_1280x800.png`, `<slug>/img/store_screenshot_2_1280x800.png`).
+   - **Search terms (SAUGIKLIS NUO 1-OJO RAKTAZODZIO PRAPUOLIMO):** paspausk `input#last-search-item`, palauk ~300 ms kol Angular forma aktyvuos fokusa, ir ivesk visas 7 frazes is `<slug>/README.md` **5 skilties** po viena su `Enter`. Pries spausdamas `Save draft` **privalomai patikrink DOM'e, kad matomi visi 7 sukurti paieskos lustai (chips)** (ypac pirmoji fraze!).
+   - **Assets (visi 5 failai!):** Extension logo (`<slug>/img/store_icon_128x128.png`), Small promo (`<slug>/img/small_promo_440x280.png`), Large promotion tile (`<slug>/img/marquee_promo_1400x560.png`) + 2 Screenshots (`<slug>/img/store_screenshot_1_1280x800.png`, `<slug>/img/store_screenshot_2_1280x800.png`). Surask kiekviena `<input type="file">` pagal tevinio bloko matmenu teksta (`300 x 300`, `440 x 280`, `1400 x 560`, `1280 x 800`), nes ikelus faila input indeksai pasislenka.
 7. **Submit:** pasirink `#testerInfoNo` ir spausk **Publish** -> patikrink `.../packages/dashboard`, kad statusas yra `In review`. Issisaugok Edge Product ID ir Store ID.
+
+### 5 zingsnis. Privaloma gyva patikra be prisijungimo (po publikavimo / patvirtinimo)
+Niekada nelaikyk publikavimo pilnai uzbaigtu vien pagal portalo UI mygtuka - patikrink realiai platinamus metaduomenis ir CRX paketus:
+1. **Edge viesa API patikra:** `curl -s "https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/<edgeCrxId>?hl=en-US&gl=US"` -> isitikink, kad kableliais atskirta eilute `searchKeywords` turi visas **7/7** frazes (iskaitant 1-aja!), `screenshots` turi 2 elementus, o `largePromotionImage.uri` nera tuscias.
+2. **Gumroad viesa patikra:** `curl -sL https://arturian534.gumroad.com/` -> isitikink, kad visi 6 produktai turi po **5 `tags_data` zymas**, `price_cents === 999`, `is_licensed === true`, ir profilyje nera pasalinio nemokamo produkto.
+3. **CRX binaro patikra:** atsisiusk gyva CWS/Edge CRX, isskleisk `popup.js` ir patikrink, kad `GUMROAD_PRODUCT_ID` ir `CHECKOUT_URL` (`?wanted=true`) sutampa su Gumroad produktu.
 
 ---
 
@@ -192,10 +201,10 @@ Vykdyk nuosekliai po viena pletini (`<slug>` is `catalog-exporter`, `property-ex
 
 ---
 
-## Galutines `opencode` ataskaitos sablonas
+## Galutines publikavimo ataskaitos sablonas
 
 ```text
-OPENCODE PUBLIKAVIMO ATASKAITA (auto-capital - 6/6 pletiniai):
+PUBLIKAVIMO ATASKAITA (auto-capital - 6/6 pletiniai):
 - Saugus komerciniu svetainiu ir E2E testai: [PASS / pastabos]
 - Atnaujinti esami pletiniai:
   1. easy-scraper v1.1.1: CWS [Pending review] | Edge [In review]
@@ -207,3 +216,32 @@ OPENCODE PUBLIKAVIMO ATASKAITA (auto-capital - 6/6 pletiniai):
   6. order-exporter v1.0.0: Gist [URL] | Gumroad [URL, pid=...] | CWS [ID, Pending review] | Edge [ID, In review]
 - GitHub commit & push: [commit SHA]
 ```
+
+---
+
+## 6. Mozilla Firefox Add-ons (`addons.mozilla.org` - visi 6 pletiniai be limito)
+
+Skriptas `node scripts/release-prep.mjs` automatiskai sukuria AMO reikalavimus atitinkancius **`<slug>/<slug>-firefox.zip`** paketus su `browser_specific_settings.gecko` (`id: "<slug>@silentsoftware.dev"`, `strict_min_version: "140.0"`, `data_collection_permissions.required: ["none"]`). AMO registracija nemokama ($0) ir neturi 3 pletiniu limito.
+
+### Zingsniai kiekvienam is 6 pletiniu (`https://addons.mozilla.org/developers/addon/submit/distribution`)
+1. **Distribution:** pasirink **On this site** -> **Continue**.
+2. **Upload Version:** ikelk **`<slug>/<slug>-firefox.zip`** (NE `<slug>.zip`!). Palauk zalio `Validated` patvirtinimo -> **Continue**.
+3. **Source Code:** `Do you need to submit source code?` -> **No** (visas JS kodas pakete yra 100 % neminifikuotas vanilla ES2022).
+4. **Listing laukai:**
+   - **Name:** is `manifest.json` (`<= 45` simboliai).
+   - **Summary:** is `manifest.json` `description` (`<= 132` simboliai).
+   - **Description:** is `<slug>/README.md` 3 skilties.
+   - **Categories (iki 2 is AMO saraso - AMO neturi `Productivity`):** zr. lentele zemiau.
+   - **License:** `Custom License` (`Copyright (c) Silent Software. All rights reserved.`).
+   - **Privacy Policy:** pazymek varnele ir iklijuok `<slug>/README.md` 6 skilties `PRIVACY_POLICY.md` teksta.
+   - **Notes to Reviewer:** nurodyk, kad pletinys veikia 100 % lokaliai paspaudus ikona (`activeTab` + `scripting`), nemokamai eksportuoja iki 15 eiluciu be tinklo uzklausu, o pasirenkama PRO aktyvacija tikrina rakta per `https://api.gumroad.com/v2/licenses/verify`.
+5. **Images & Tags** (po Submit -> *Manage Listing*): ikelk `img/store_screenshot_1_1280x800.png` ir `img/store_screenshot_2_1280x800.png` bei irasyk AMO Search Tags is lenteles:
+
+| Aplankas | Firefox AMO archyvas | Gecko ID | AMO Categories (2) | AMO Tags (5) |
+|:---|:---|:---|:---|:---|
+| `easy-scraper` | `easy-scraper/easy-scraper-firefox.zip` | `easy-scraper@silentsoftware.dev` | `Web Development`, `Search Tools` | `csv, web scraper, table export, data extraction, spreadsheet` |
+| `lead-extractor` | `lead-extractor/lead-extractor-firefox.zip` | `lead-extractor@silentsoftware.dev` | `Search Tools`, `Web Development` | `email extractor, lead generation, contact scraper, csv, sales tools` |
+| `catalog-exporter` | `catalog-exporter/catalog-exporter-firefox.zip` | `catalog-exporter@silentsoftware.dev` | `Shopping`, `Web Development` | `price tracker, ecommerce, product catalog, csv export, shopping` |
+| `property-exporter` | `property-exporter/property-exporter-firefox.zip` | `property-exporter@silentsoftware.dev` | `Search Tools`, `Shopping` | `real estate, property listings, rental comps, csv export, housing` |
+| `review-exporter` | `review-exporter/review-exporter-firefox.zip` | `review-exporter@silentsoftware.dev` | `Shopping`, `Search Tools` | `product reviews, star ratings, customer feedback, csv export, ecommerce` |
+| `order-exporter` | `order-exporter/order-exporter-firefox.zip` | `order-exporter@silentsoftware.dev` | `Shopping`, `Download Management` | `order history, invoice export, bookkeeping, vat, csv export` |

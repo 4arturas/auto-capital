@@ -1,4 +1,4 @@
-# Catalog & Price Exporter (Chrome & Microsoft Edge Extension)
+# Catalog & Price Exporter (Chrome, Microsoft Edge & Firefox Extension)
 
 ```bash
 ### Supakuoti `catalog-exporter.zip` (Chrome Web Store / Edge Add-ons)
@@ -24,9 +24,10 @@ node --test tests/e2e/catalog-exporter.test.cjs
 | **Chrome Web Store būsena** | `Pending review` (versija `1.0.0`, pateikta 2026-12-11) |
 | **Edge Product ID (Partner Center)** | `56a939d6-8462-4c87-b200-439397bacb17` |
 | **Edge Store ID / CRX ID** | `0RDCKD93Z0WN` / `jheniolgmdfhlopjojihmnamonameaib` |
-| **Edge būsena** | `In review` (versija `1.0.0`) |
+| **Edge būsena** | `v1.0.0 Live` (reikia pridėti 1-ą raktažodį `product catalog exporter`, žr. `STORE_FIXES.md`) |
 | **Gumroad permalink** | `catalog-exporter-pro` |
 | **Gumroad internal product ID** | `d4TaZvW7ywyhpoOoCJ-rJg==` (įrašytas į `popup.js`) |
+| **Firefox Add-ons (AMO) ID** | `catalog-exporter@silentsoftware.dev` (paketas `catalog-exporter/catalog-exporter-firefox.zip`, generuojamas per `node scripts/release-prep.mjs catalog-exporter`) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/dd28ff0063282594af857beedbb3ecad` |
 
 ---
@@ -175,6 +176,9 @@ No user, catalog, or browsing data is ever sold, tracked, or transferred to thir
   2. Click the Key icon in the top-right corner of the popup.
   3. Paste the License Key shown above and click "✓".
   ```
+- **Gumroad Discover (`Share` tab - REQUIRED for search visibility):**
+  - **Category:** `Software Development -> Software & Plugins`
+  - **Tags (5):** `chrome extension, price scraper, ecommerce tools, product catalog, competitor research`
 
 ---
 
@@ -185,10 +189,10 @@ No user, catalog, or browsing data is ever sold, tracked, or transferred to thir
 | `icon16.png` | `16x16` | RGBA | Extension package (`manifest.json`) |
 | `icon48.png` | `48x48` | RGBA | Extension package (`manifest.json`) |
 | `icon128.png` | `128x128` | RGBA | Extension package (`manifest.json`) |
-| `img/store_icon_128x128.png` | `128x128` | RGBA (`96x96` + `16px` pad) | Chrome Web Store -> Store icon |
+| `img/store_icon_128x128.png` | `128x128` | RGBA (`96x96` + `16px` pad) | Chrome Store Icon & Edge Extension Logo |
 | `img/store_screenshot_1_1280x800.png` | `1280x800` | 24-bit RGB (no alpha) | Chrome & Edge -> Screenshot 1 |
 | `img/store_screenshot_2_1280x800.png` | `1280x800` | 24-bit RGB (no alpha) | Chrome & Edge -> Screenshot 2 |
 | `img/small_promo_440x280.png` | `440x280` | 24-bit RGB (no alpha) | Chrome Small Promo & Edge Promo Tile |
-| `img/marquee_promo_1400x560.png` | `1400x560` | 24-bit RGB (no alpha) | Chrome -> Marquee Promo Tile |
+| `img/marquee_promo_1400x560.png` | `1400x560` | 24-bit RGB (no alpha) | Chrome Marquee Promo & Edge Large Promo Tile |
 | `img/gumroad_thumbnail_800x800.png` | `800x800` | 24-bit RGB | Gumroad -> Thumbnail |
 | `img/gumroad_cover_1280x720.png` | `1280x720` | 24-bit RGB | Gumroad -> Cover |
