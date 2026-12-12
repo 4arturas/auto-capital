@@ -483,6 +483,14 @@ Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
   2. **Gumroad:** `curl -sL https://arturian534.gumroad.com/l/<permalink>` (`data-page` JSON: `product.id` sutampa su `popup.js`, `is_licensed === true`, `price_cents === 999`, `covers.length === 1`, `description_html` be `<img`) ir `curl -sL https://arturian534.gumroad.com/` (`tags_data` turi 5 žymas kiekvienam produktui, profilyje nėra pašalinių nemokamų produktų).
   3. **Gyvi CWS ir Edge CRX paketai:** atsisiųsk CRX binarus, išpakuok nuo `PK\x03\x04` baito ir įsitikink, kad išplatintame `popup.js` įrašytas tikras `GUMROAD_PRODUCT_ID` ir `?wanted=true`.
 
+### 9.14. Kodo peržiūros ir viešo audito pataisymai (2026-12-12)
+- **Firefox duomenų sutikimo reikalavimas tapo audito taisykle:** Firefox paketas (`<slug>-firefox.zip`) deklaruoja `browser_specific_settings.gecko.data_collection_permissions.optional = ['authenticationInfo']`, todėl `popup.js` prieš licencijos patikrą privalo iškviesti `browser.permissions.request({ data_collection: ['authenticationInfo'] })`. `scripts/release-prep.mjs` dabar tikrina šią eilutę, kai `GUMROAD_PRODUCT_ID` įrašytas; be jos auditas grąžina klaidą ir paketas nesukuriamas. Taip AMO paketas negali likti be sutikimo, net jei ateityje kas nors perrašys `verifyLicenseKey`.
+- **`order-exporter` licencijos užklausa neturėjo laiko limito:** kiti 5 plėtiniai naudoja `AbortSignal.timeout(10000)`, o `order-exporter` ne. Be limito lėtas tinklas palieka `btnVerify` išjungtą. Visose licencijos užklausose laikyk 10 s limitą.
+- **`review-exporter` tikrino `resp.ok` po `json()`:** netinkamas atsakymas (HTML klaida) virsdavo `verifyError` vietoje `invalidKey`. Taisyklė: pirmiausia `if (!resp.ok) return false;`, tik tada `await resp.json().catch(() => ({}))`.
+- **Gumroad profilio HTML struktūra pasikeitė (2026-12):** produktai nebe `props.products`, o `props.sections[].search_results.products`. Senoji viešo audito `node -e` eilutė nieko nespausdindavo ir atrodydavo sėkminga. Todėl vietoje kopijuojamų eilučių yra `scripts/store-audit.mjs` (Edge + Gumroad, `PASS`/`WARN`/`FAIL`, EXIT=1 tik esant `FAIL`) ir testai `tests/e2e/store-audit.test.cjs`. Jei Gumroad vėl pakeis žymėjimą, testai ir skriptas aiškiai praneš, o ne tylės.
+- **`WARN` ir `FAIL` atskirtis:** dar neviešas įrašas (Edge `In review` → API `HTTP 404`) yra `WARN`, o viešas, bet neteisingas įrašas (6/7 raktažodžių, `tags: 0`) yra `FAIL`. Taip auditas gali būti naudojamas CI net tuo metu, kai dalis įrašų dar peržiūroje.
+- **Šiame kompiuteryje nėra parduotuvių sesijos:** `~/.auto-capital-browser-profile` ir CDP `9222` neegzistuoja, todėl Edge Partner Center, Gumroad ir CWS veiksmus atlikite mašinoje su prisijungtomis paskyromis. Be sesijos nelieskite parduotuvių įrašų ir nebandykite apeiti prisijungimo.
+
 ---
 
 ## 10. Automatinis MV3 PRO E2E testavimas su Playwright (`TESTING_GUIDE.md`)

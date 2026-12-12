@@ -60,7 +60,12 @@ Maketuose tikrinamos prekių, apgyvendinimo ir NT kortelės, kontaktų katalogai
 
 ## 4. Gyvu parduotuviu metaduomenu ir CRX paketu auditas be prisijungimo (Post-Publish Audit)
 
-Bet kuris DI agentas (net ir kompiuteryje be asmeniniu CWS / Edge / Gumroad prisijungimo sesiju) gali ir privalo patikrinti realiai publikuotus pletinius per viesus parduotuviu endpointus:
+Bet kuris DI agentas (net ir kompiuteryje be asmeniniu CWS / Edge / Gumroad prisijungimo sesiju) gali ir privalo patikrinti realiai publikuotus pletinius per viesus parduotuviu endpointus. Tam skirta viena komanda (detalės - `STORE_FIXES.md` 6 skiltis):
+
+```bash
+node scripts/store-audit.mjs           # PASS / WARN / FAIL ataskaita, EXIT=1 jei bent vienas FAIL
+node scripts/store-audit.mjs --json    # ta pati ataskaita mašininiu formatu
+```
 
 1. **Microsoft Edge Add-ons raktazodziu (7/7) ir paveiksleliu patikra:**
    - Endpointas: `https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/<edgeCrxId>?hl=en-US&gl=US`

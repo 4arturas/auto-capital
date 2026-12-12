@@ -1,7 +1,9 @@
-# `auto-capital` — Tolesni darbai pagal naudą (2026-12-11)
+# `auto-capital` — Tolesni darbai pagal naudą (2026-12-11, atnaujinta 2026-12-12)
 
 Šis failas — prioritetų sąrašas, sudarytas po 2026-12-11 atlikto CWS publikavimo ir kodo peržiūros.
 Eilė rodo naudą projektui: nuo didžiausios iki mažiausios.
+
+**2026-12-12 patikra:** būsena patvirtinta `node scripts/store-audit.mjs` (be logino) ir vietiniais testais (53 testai, `release-prep --check-only` EXIT=0). Darbai, kuriems reikia prisijungusios naršyklės sesijos (`3` ir `4` skiltys `STORE_FIXES.md`), šiame kompiuteryje neatlikti, nes nėra nei `~/.auto-capital-browser-profile`, nei veikiančio CDP `9222`.
 
 ## Būsena šiandien
 
@@ -11,7 +13,7 @@ Eilė rodo naudą projektui: nuo didžiausios iki mažiausios.
 | CWS limitas | **3 plėtinių limitas** (`3/3`). Limito didinimo prašymas jau pateiktas; naują galima teikti po 24 val. |
 | Microsoft Edge | **5 iš 6 jau `Live`** (`Easy Scraper v1.1.1`, `Lead Extractor v1.0.1`, `Catalog v1.0.0`, `Property v1.0.0`, `Review v1.0.0`); tik `Order & Invoice Exporter v1.0.0` dar `In review`. 3 naujiems trūksta 1-ojo raktažodžio, 2-iems — `Large promo` (žr. [`STORE_FIXES.md`](./STORE_FIXES.md)). |
 | Mozilla Firefox (AMO) | Automatizuota paketų ir PRO sutikimo logikos patikra. Prieš pateikiant reikia patikrinti tikrą Firefox leidimo dialogą, aktyvaciją ir eksportą pagal [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) 5 skiltį. |
-| Gumroad | 6 produktai po €9.99 su licencijos generatoriumi ir `?wanted=true` checkout veikia, bet `Share -> Gumroad Discover` neįrašyti 5 raktažodžiai (`tags`) ir kategorija (žr. [`STORE_FIXES.md`](./STORE_FIXES.md)). |
+| Gumroad | 6 produktai po €9.99 su licencijos generatoriumi ir `?wanted=true` checkout veikia, bet visų 6 produktų `tags_data` yra `0/5`, o profilyje vis dar rodomas pašalinis `oovusf` (žr. [`STORE_FIXES.md`](./STORE_FIXES.md)). |
 | Srautas | Nepradėtas. Nėra nuorodų iš katalogų, nėra reklamos, nėra paketo (`bundle`). |
 | Testai | Regresijos ir vietiniai komercinio DOM maketai paleidžiami rankiniu būdu pagal [`TESTING_GUIDE.md`](./TESTING_GUIDE.md). |
 

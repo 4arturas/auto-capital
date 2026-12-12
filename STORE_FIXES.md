@@ -20,6 +20,8 @@ Prisijunk prie esamos ~/.auto-capital-browser-profile CDP sesijos (127.0.0.1:922
 
 ## 1. Gyva publikavimo būsena (patikrinta 2026-12-12)
 
+> Paskutinį kartą patvirtinta `node scripts/store-audit.mjs` (žr. 6 skiltį). Kodo pataisymai (`v1.0.0` paketai) padaryti, bet Edge / Gumroad pataisymai iš 3 ir 4 skilčių dar neatlikti.
+
 | Plėtinys | Gumroad (`EUR 9.99`) | Chrome Web Store | Microsoft Edge Add-ons | Rastos spragos (ką pataisyti) |
 |:---|:---|:---|:---|:---|
 | **Easy Scraper** (`v1.1.1`) | `Live` (`/l/unptmq`, ID `oonvDqnDc_DQeaC7upUTBw==`) | `v1.1.1 Published - public` (`oejpnpkomjknngkoppafigbbnkhiclah`) | `v1.1.1 Live` (`0RDCKF5GM20F`, 7/7 raktažodžiai, 2 screenshot + Large promo) | Gumroad: trūksta Discover kategorijos ir 5 žymų (`tags`). |
@@ -135,13 +137,22 @@ Prieš įkeldamas kiekvieną paketą atlik [Firefox patikrą](./TESTING_GUIDE.md
 
 ## 6. Privaloma automatinė patikra atlikus pataisymus (be prisijungimo)
 
-Agentas ar kūrėjas, atlikęs 3-5B skilčių pakeitimus, privalo paleisti šią vienos eilutės patikrą ir įsitikinti, kad vieši parduotuvių API grąžina tikslius skaičius (pastaba: Edge API `searchKeywords` yra kableliais atskirta eilutė, o didysis baneris grąžinamas lauke `largePromotionImage.uri`; po Edge listing `Publish` atnaujinimas viešame API pasirodo išėjus iš `In review`):
+Agentas ar kūrėjas, atlikęs 3-5B skilčių pakeitimus, privalo paleisti šią patikrą ir įsitikinti, kad vieši parduotuvių API grąžina tikslius skaičius:
 
 ```bash
-node -e "(async()=>{const edge=[['easy-scraper','hdilpjcejfdghgdnlpaknefhgfmikdpk'],['lead-extractor','ahdcbggnondfjpogamnnhmhbmimhcflf'],['catalog-exporter','jheniolgmdfhlopjojihmnamonameaib'],['property-exporter','aoomejnmlpkhgdmlpejlngdbnlkconog'],['review-exporter','ahfokfkdepolgampponklecnndljjplm'],['order-exporter','geomfndbkgkefapbfohbfbjblohcjkpa']];for(const [s,id] of edge){const r=await fetch('https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/'+id+'?hl=en-US&gl=US');if(!r.ok){console.log(s,'Edge HTTP',r.status);continue;}const j=await r.json();const kw=String(j.searchKeywords||'').split(',').map(x=>x.trim()).filter(Boolean);console.log(s,'Edge v'+j.version,'keywords:',kw.length,'first:',kw[0],'largePromo:',Boolean(j.largePromotionImage&&j.largePromotionImage.uri));}const html=await (await fetch('https://arturian534.gumroad.com/')).text();const m=html.match(/data-page="([^"]+)"/);if(m){const d=JSON.parse(m[1].replace(/&quot;/g,'"').replace(/&amp;/g,'&'));for(const p of (d.props?.products||[])){console.log('Gumroad:',p.permalink,'name:',p.name,'tags:',(p.tags_data||[]).length);}}})()"
+node scripts/store-audit.mjs           # žmogui skaitoma ataskaita, EXIT=1 jei bent vienas FAIL
+node scripts/store-audit.mjs --json    # ta pati ataskaita mašininiu formatu
 ```
 
+Skriptas išveda kiekvieno įrašo būseną (`PASS` / `WARN` / `FAIL`), todėl ilgos `node -e` eilutės kopijuoti nebereikia. `WARN` reiškia „įrašo dar nėra viešai“ (pvz. Edge `In review`) ir EXIT kodo nekeičia; `FAIL` reiškia „įrašas viešas, bet metaduomenys neteisingi“ ir visada duoda `EXIT=1`.
+
+Ką skriptas tikrina:
+- **Edge API:** `searchKeywords` yra kableliais atskirta eilutė (turi būti lygiai 7 frazės, įskaitant pirmąją), `screenshots` turi 2 elementus, o didysis baneris grąžinamas lauke `largePromotionImage.uri`. Po Edge listing `Publish` atnaujinimas viešame API pasirodo išėjus iš `In review`.
+- **Gumroad profilis:** nuo 2026-12 produktai skelbiami `props.sections[].search_results.products`, o nebe `props.products`. Todėl senoji `node -e` patikra tylėdavo (spausdindavo nieko) ir atrodydavo sėkminga. Skriptas perskaito abi formas ir meta klaidą, jei profilyje nėra nė vieno produkto.
+
 **Tikslinis rezultatas:**
-- Visi 6 Edge plėtiniai: `keywords: 7`, `largePromo: true`.
-- Visi 6 Gumroad produktai: `tags: 5`, o pašalinio `oovusf` produkto viešame `props.products` sąraše nebėra.
+- Visi 6 Edge plėtiniai: `keywords: 7`, `largePromo: true`, 2 screenshot'ai.
+- Visi 6 Gumroad produktai: `tags: 5`, `price_cents: 999`, o pašalinio `oovusf` produkto viešame profilyje nebėra.
 - Visi 6 Firefox AMO plėtiniai (`https://addons.mozilla.org/api/v5/addons/addon/<slug>@silentsoftware.dev/` po patvirtinimo): HTTP `200`.
+
+**2026-12-12 automatinio audito rezultatas (be logino):** Edge `easy-scraper` ir `lead-extractor` — `7/7` raktažodžių ir `largePromo: true`; `catalog-exporter`, `property-exporter`, `review-exporter` — `6/7` raktažodžių; `property-exporter` ir `review-exporter` — nėra `largePromo`; `order-exporter` — Edge API `HTTP 404` (dar `In review`). Gumroad: visi 6 produktai `999c`, bet `tags: 0`, o `oovusf` vis dar rodomas profilyje. Šie pataisymai dar neatlikti — jiems reikia prisijungusios naršyklės sesijos (žr. 3 ir 4 skiltis).

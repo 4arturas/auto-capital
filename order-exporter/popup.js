@@ -367,6 +367,7 @@ async function verifyLicenseKey(key, isRevalidation = false) {
         license_key: cleanKey,
         increment_uses_count: isRevalidation ? 'false' : 'true',
       }),
+      signal: AbortSignal.timeout(10000),
     });
   } catch (_) {
     return { ok: false, error: t.verifyError };

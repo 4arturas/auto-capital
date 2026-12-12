@@ -326,6 +326,10 @@ function auditAndPackage(extCfg, { checkOnly = false, target = 'all' } = {}) {
   }
   if (!pid) {
     warnings.push('GUMROAD_PRODUCT_ID is empty (FREE-only until Gumroad product is created & set via --set-gumroad)');
+  } else if (!/browser\.permissions\.request\(\{\s*data_collection:\s*\['authenticationInfo'\]/.test(popupCode)) {
+    // The Firefox package declares this as an optional data collection permission (see buildFirefoxManifest),
+    // so the popup must ask for it before any license key leaves the browser (Mozilla AMO policy).
+    errors.push("popup.js must call browser.permissions.request({ data_collection: ['authenticationInfo'] }) before license verification");
   }
 
   // 4. Package icons & Store PNG assets

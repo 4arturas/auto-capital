@@ -349,8 +349,9 @@ async function verifyLicenseKey(key) {
     signal: AbortSignal.timeout(10000),
   });
   if (resp.status >= 500 || resp.status === 429) throw new Error('License service unavailable');
-  const { success, purchase } = await resp.json();
-  return resp.ok && success === true && Boolean(purchase && typeof purchase === 'object' &&
+  if (!resp.ok) return false;
+  const { success, purchase } = await resp.json().catch(() => ({}));
+  return success === true && Boolean(purchase && typeof purchase === 'object' &&
     !Array.isArray(purchase) && !purchase.refunded && !purchase.chargebacked);
 }
 
