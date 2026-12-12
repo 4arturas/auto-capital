@@ -10,10 +10,10 @@ Eilė rodo naudą projektui: nuo didžiausios iki mažiausios.
 | Chrome Web Store | `Easy Scraper v1.1.1` ir `Lead Extractor v1.0.1` — `Published - public`; `Catalog & Price Exporter v1.0.0` — `Pending review`; `Property Exporter v1.0.0` — `Draft` (paruoštas); `Review Exporter` ir `Order Exporter` — dar neįkelti |
 | CWS limitas | **3 plėtinių limitas** (`3/3`). Limito didinimo prašymas jau pateiktas; naują galima teikti po 24 val. |
 | Microsoft Edge | **5 iš 6 jau `Live`** (`Easy Scraper v1.1.1`, `Lead Extractor v1.0.1`, `Catalog v1.0.0`, `Property v1.0.0`, `Review v1.0.0`); tik `Order & Invoice Exporter v1.0.0` dar `In review`. 3 naujiems trūksta 1-ojo raktažodžio, 2-iems — `Large promo` (žr. [`STORE_FIXES.md`](./STORE_FIXES.md)). |
-| Mozilla Firefox (AMO) | **Visi 6 `*-firefox.zip` paketai sugeneruoti ir patikrinti** (`gecko.id`, `strict_min_version: 140.0`, `data_collection_permissions: none`). AMO neturi 3 plėtinių limito ($0 registracija) - galima įkelti visus 6 iš karto (žr. [`PUBLISH_GUIDE.md`](./PUBLISH_GUIDE.md) 6 sk. ir [`STORE_FIXES.md`](./STORE_FIXES.md) 5B sk.). |
+| Mozilla Firefox (AMO) | Automatizuota paketų ir PRO sutikimo logikos patikra. Prieš pateikiant reikia patikrinti tikrą Firefox leidimo dialogą, aktyvaciją ir eksportą pagal [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) 5 skiltį. |
 | Gumroad | 6 produktai po €9.99 su licencijos generatoriumi ir `?wanted=true` checkout veikia, bet `Share -> Gumroad Discover` neįrašyti 5 raktažodžiai (`tags`) ir kategorija (žr. [`STORE_FIXES.md`](./STORE_FIXES.md)). |
 | Srautas | Nepradėtas. Nėra nuorodų iš katalogų, nėra reklamos, nėra paketo (`bundle`). |
-| Testai | 7 unit rinkiniai (50 testų) ir 30/30 komercinių maketų patikrų praeina, bet paleidžiami tik rankiniu būdu. |
+| Testai | Regresijos ir vietiniai komercinio DOM maketai paleidžiami rankiniu būdu pagal [`TESTING_GUIDE.md`](./TESTING_GUIDE.md). |
 
 ---
 
@@ -41,7 +41,7 @@ Eilė rodo naudą projektui: nuo didžiausios iki mažiausios.
 
 ## 1B. Publikuoti visus 6 plėtinius į Mozilla Firefox Add-ons (AMO)
 
-**Ką daryti:** namų kompiuteryje sugeneruoti archyvus (`node scripts/release-prep.mjs`), prisijungti prie `https://addons.mozilla.org/developers/` ir pagal [`PUBLISH_GUIDE.md`](./PUBLISH_GUIDE.md) 6 skiltį įkelti visus 6 `<slug>/<slug>-firefox.zip` paketus.
+**Ką daryti:** sugeneruoti ir patikrinti Firefox paketus pagal [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) 5 skiltį. Tada pateikti juos pagal [`PUBLISH_GUIDE.md`](./PUBLISH_GUIDE.md) 6 skiltį.
 
 **Kodėl verta dabar:** papildomas distribucijos kanalas be jokių registracijos mokesčių ir **be 3 plėtinių limito** (galima paskelbti visus 6 įrankius nelaukiant Google CWS kvotos padidinimo). Įrankis, kuris lėčiau skinasi kelią Chrome/Edge paieškoje, gali užimti mažiau konkurencingą nišą Firefox kataloge.
 
@@ -99,13 +99,13 @@ Eilė rodo naudą projektui: nuo didžiausios iki mažiausios.
 
 ---
 
-## 7. Įjungti GitHub Actions su `release-prep` ir 6 unit testais
+## 7. Įjungti GitHub Actions su `release-prep` ir regresijomis
 
 **Ką daryti:** workflow, kuris kiekviename `push` paleidžia `node scripts/release-prep.mjs --check-only` ir `node --test --test-force-exit tests/e2e/*.test.cjs`.
 
 **Kodėl:** dabar testai paleidžiami tik rankiniu būdu, todėl regresija gali patekti į parduotuvę. Apsauga auga kartu su keitimų skaičiumi.
 
-**Patikra:** workflow praeina `master` atšakoje; dirbtinė klaida (pvz., blogas `GUMROAD_PRODUCT_ID`) sustabdo workflow.
+**Patikra:** workflow praeina `master` atšakoje; sintaksės klaida `popup.js` sustabdo workflow.
 
 ---
 

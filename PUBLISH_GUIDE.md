@@ -6,7 +6,7 @@ Sis failas yra pagrindinis zingsnis po zingsnio darbu planas bet kuriam **DI age
 
 Pries pradedamas perskaityk:
 - [`AGENTS.md`](./AGENTS.md) - ypatingai **2.4** (tikras vidinis base64 `GUMROAD_PRODUCT_ID`), **7.2-7.3** (PNG be alpha) ir **9.1-9.9** (CDP sesija ant `9222` porto, CWS kategorijos paspaudimas peles koordinatemis, CWS *Spam and placement* draudimas mineti svetimus prekes zenklus, Edge `filechooser` ir `v6_he-checkbox` shadow DOM niuansai).
-- [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) - automatiniai Playwright MV3 E2E testai ir **3 lygiu saugus anti-ban komerciniu svetainiu testavimas** (`tests/e2e/safe-commercial-test.mjs`).
+- [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) - vietinės regresijos, Playwright MV3 ir Firefox patikra.
 
 ---
 
@@ -15,11 +15,10 @@ Pries pradedamas perskaityk:
 Paleisk savo naudojama agenta repozitorijos saknyje ir paduok:
 
 ```text
-Perskaityk PUBLISH_GUIDE.md, TESTING_GUIDE.md ir AGENTS.md (ypac 9.1-9.9 skiltis).
-1) Atsinaujink repo ir prasuk node scripts/release-prep.mjs bei node tests/e2e/safe-commercial-test.mjs --archetypes.
-2) Jei per CDP (127.0.0.1:9222) atidaryti komerciniu svetainiu tabai arba yra issaugotu puslapiu tests/fixtures/commercial/, prasuk saugia pasyvia patikra (--cdp-inspect / --replay) be jokio automatinio naršymo.
-3) Pagal PUBLISH_GUIDE.md matrica atnaujink jau publikuotus pletinius (easy-scraper v1.1.1, lead-extractor v1.0.1) ir viena po kito pilnai uzregistruok bei supublishink 4 naujus pletinius (catalog-exporter, property-exporter, review-exporter, order-exporter): Gist -> Gumroad EUR 9.99 + internal base64 product.id i popup.js -> node scripts/release-prep.mjs <slug> -> gyva PRO rakto patikra -> Chrome Web Store -> Microsoft Edge Add-ons.
-4) Irasyk visus gautus ID i README.md bei AGENTS.md, sukomitink (be *.zip!) ir atlik git push.
+1) Patikrink pasirinktų plėtinių būseną pagal STORE_FIXES.md ir parduotuvės įrašus. Atnaujink esamus įrašus; naują kurk tik jei jo nėra.
+2) Paleisk TESTING_GUIDE.md regresijas ir sugeneruok pasirinktos parduotuvės paketą. Firefox leidimui pirmiausia atlik rankinę sutikimo ir aktyvacijos patikrą.
+3) Keisk parduotuvės įrašus tik jei prašoma publikuoti. Prieš ataskaitą patikrink, ar įrašas pateiktas peržiūrai, ar jau viešas.
+4) Naujus ID ir patikrintą būseną įrašyk į atitinkamus README.md ir AGENTS.md. Kodo siuntimas į GitHub nereiškia pateikimo parduotuvėms. ZIP paketai į Git nepatenka.
 ```
 
 ---
@@ -53,26 +52,14 @@ Visi 6 pletiniai turi MV3 manifestus su minimaliais leidimais, 6 kalbu tamsu UI,
    git pull
    node scripts/release-prep.mjs
    ```
-   *(Skriptas `scripts/release-prep.mjs` veikia tiek Linux, tiek Windows be jokiu papildomu priklausomybiu: patikrina `manifest.json`, JS sintakse, PNG matmenis bei RGB no-alpha sluoksni, CWS prekes zenklu higiena ir sugeneruoja tiek Chromium `<slug>/<slug>.zip`, tiek Firefox AMO `<slug>/<slug>-firefox.zip` archyvus.)*
+   Kai reikia tik audito, pridėk `--check-only`. Pakavimo variantai ir vietinio ZIP tikrintuvo reikalavimai nurodyti [`AGENTS.md`](./AGENTS.md) 2.5 skiltyje.
 
 2. Prasuk automatinius testus ir offline komerciniu maketu patikra (0 isorinio tinklo uzklausu):
    ```bash
    node tests/e2e/safe-commercial-test.mjs --archetypes
    ```
 
-3. **Saugus testavimas ant tikru komerciniu svetainiu su griezta botu apsauga (Amazon, Booking, Zillow, LinkedIn ir pan.):**
-   - **GRIEZTA SAUGOS TAISYKLE:** Niekada neatidarinek Amazon, Booking, Zillow, LinkedIn ar kitu grieztai saugomu komerciniu svetainiu su `headless` Playwright ir niekada nerasinek automatinio puslapiu vaiksciojimo (`page.goto` ciklu, auto-scroll ar kliku robotu) - tai sukelia Cloudflare / PerimeterX / DataDome IP blokavima arba paskyros sustabdyma!
-   - Vietoje to naudok **vienintelius 2 saugius budus** per `tests/e2e/safe-commercial-test.mjs` (detaliau `TESTING_GUIDE.md` 4 skiltyje):
-     - **Budas A (Pasyvus CDP skaitymas is zmogaus atidaryto tabo):** paleisk kurejo Chrome su `--remote-debugging-port=9222` (`~/.auto-capital-browser-profile`), paprasyk vartotojo (arba atidaryk ranka iprastame lange) 1 norima puslapi ir paleisk:
-       ```bash
-       node tests/e2e/safe-commercial-test.mjs --cdp-inspect --port 9222
-       ```
-       Skriptas **nedaro jokio `goto`, reload, scroll ar click** - tik patikrina ar nera CAPTCHA/Cloudflare lango (circuit-breaker) ir viena karta atmintyje ivykdo `*-engine.js` (identiska vienam rankiniam pletinio ikonos paspaudimui).
-     - **Budas B (100 % Offline issaugotu puslapiu atkurimas - `--capture` arba `Ctrl+S` -> `--replay`):** viena karta issaugok atidaryto tabo nuvalyta DOM su `--capture` (arba iprastoje narsykleje `Ctrl+S` -> *Webpage, Single File `.mhtml`* / *HTML Only* i `tests/fixtures/commercial/<slug>/`) ir suk neribotai be interneto:
-       ```bash
-       node tests/e2e/safe-commercial-test.mjs --capture --port 9222
-       node tests/e2e/safe-commercial-test.mjs --replay
-       ```
+3. Jei maketo neužtenka, pakartok scenarijų su leistina vietine puslapio kopija pagal [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) 3 skiltį. Gyvi komerciniai puslapiai nėra leidimo testų dalis.
 
 4. Paleisk dedikuota Chrome profili publikavimui per CDP (`~/.auto-capital-browser-profile`, port `9222`, zr. `AGENTS.md` 9.1):
    ```bash
@@ -160,7 +147,7 @@ Vykdyk nuosekliai po viena pletini (`<slug>` is `catalog-exporter`, `property-ex
 3. **Privacy practices** (`<slug>/README.md` **4 skiltis**):
    - Uzpildyk `Single purpose` + 3 leidimu paaiskinimus (`activeTab`, `scripting`, `storage`).
    - **Privacy policy URL\*:** `1 zingsnio` Gist URL.
-   - 12 checkbox: pirmi 9 = `false` (nepazymeti), paskutiniai 3 = `true` (pazymeti).
+   - Duomenų kategorijas ir patvirtinimus užpildyk pagal [`AGENTS.md`](./AGENTS.md) 3.3 skiltį, įvertinęs pasirenkamą Gumroad patikrą.
    - Remote code (jei rodomas): `No, I am not using remote code`.
 4. **Save draft** -> **Submit for review** (su varnele *Publish automatically after it has passed review*). Patikrink, kad virsuje raso `Status: Pending review`.
 
@@ -169,7 +156,7 @@ Vykdyk nuosekliai po viena pletini (`<slug>` is `catalog-exporter`, `property-ex
 2. **Packages:** spausk **`Browse your files`** ir per `page.waitForEvent('filechooser')` ikelk `<slug>/<slug>.zip`, palauk `Your current package has been verified` -> `Continue`.
 3. **Availability:** `Public` (visos rinkos).
 4. **Properties:** Category = `Productivity`, Website/Support tusti, Mature = `false` -> `Save & Continue`.
-5. **Privacy:** 4 `textarea` is `<slug>/README.md` 4 skilties, Privacy URL = `1 zingsnio` Gist URL, Remote code = `No`, 12 `v6_he-checkbox` (`0-8 = false`, `9-11 = true`) -> `Save & Continue`.
+5. **Privacy:** naudok `<slug>/README.md` 4 skilties leidimų paaiškinimus, Gist URL ir užpildyk duomenų deklaraciją pagal [`AGENTS.md`](./AGENTS.md) 4.3 skiltį -> **Save & Continue**.
 6. **Store listings** (`Edit details`):
    - **Description:** is `<slug>/README.md` 3 skilties.
    - **Search terms (SAUGIKLIS NUO 1-OJO RAKTAZODZIO PRAPUOLIMO):** paspausk `input#last-search-item`, palauk ~300 ms kol Angular forma aktyvuos fokusa, ir ivesk visas 7 frazes is `<slug>/README.md` **5 skilties** po viena su `Enter`. Pries spausdamas `Save draft` **privalomai patikrink DOM'e, kad matomi visi 7 sukurti paieskos lustai (chips)** (ypac pirmoji fraze!).
@@ -219,9 +206,9 @@ PUBLIKAVIMO ATASKAITA (auto-capital - 6/6 pletiniai):
 
 ---
 
-## 6. Mozilla Firefox Add-ons (`addons.mozilla.org` - visi 6 pletiniai be limito)
+## 6. Mozilla Firefox Add-ons (AMO)
 
-Skriptas `node scripts/release-prep.mjs` automatiskai sukuria AMO reikalavimus atitinkancius **`<slug>/<slug>-firefox.zip`** paketus su `browser_specific_settings.gecko` (`id: "<slug>@silentsoftware.dev"`, `strict_min_version: "140.0"`, `data_collection_permissions.required: ["none"]`). AMO registracija nemokama ($0) ir neturi 3 pletiniu limito.
+Sugeneruok **`<slug>/<slug>-firefox.zip`** su `node scripts/release-prep.mjs <slug> --target firefox` ir atlik [rankinę Firefox patikrą](./TESTING_GUIDE.md#5-firefox-patikra-prieš-pateikiant-amo). Sugeneruotas archyvas dar nėra AMO patvirtinimas. Jei yra ankstesnis įrašas, naudok jį ir pakelk `manifest.json` versiją.
 
 ### Zingsniai kiekvienam is 6 pletiniu (`https://addons.mozilla.org/developers/addon/submit/distribution`)
 1. **Distribution:** pasirink **On this site** -> **Continue**.
@@ -234,7 +221,7 @@ Skriptas `node scripts/release-prep.mjs` automatiskai sukuria AMO reikalavimus a
    - **Categories (iki 2 is AMO saraso - AMO neturi `Productivity`):** zr. lentele zemiau.
    - **License:** `Custom License` (`Copyright (c) Silent Software. All rights reserved.`).
    - **Privacy Policy:** pazymek varnele ir iklijuok `<slug>/README.md` 6 skilties `PRIVACY_POLICY.md` teksta.
-   - **Notes to Reviewer:** nurodyk, kad pletinys veikia 100 % lokaliai paspaudus ikona (`activeTab` + `scripting`), nemokamai eksportuoja iki 15 eiluciu be tinklo uzklausu, o pasirenkama PRO aktyvacija tikrina rakta per `https://api.gumroad.com/v2/licenses/verify`.
+   - **Notes to Reviewer:** nurodyk, kad nemokamas eksportas vyksta lokaliai, o pasirenkama PRO aktyvacija tik po Firefox leidimo siunčia įvestą raktą ir produkto ID į `https://api.gumroad.com/v2/licenses/verify`. Jei reikia PRO patikros, pridėk Gumroad testinį raktą per recenzentui skirtą lauką, ne į Git.
 5. **Images & Tags** (po Submit -> *Manage Listing*): ikelk `img/store_screenshot_1_1280x800.png` ir `img/store_screenshot_2_1280x800.png` bei irasyk AMO Search Tags is lenteles:
 
 | Aplankas | Firefox AMO archyvas | Gecko ID | AMO Categories (2) | AMO Tags (5) |

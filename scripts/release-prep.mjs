@@ -20,6 +20,7 @@ import vm from 'node:vm';
 import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -197,7 +198,7 @@ function verifyZipExternally(zipOut, expectedFiles, errors) {
   }
 }
 
-function buildFirefoxManifest(manifest, geckoId) {
+function buildFirefoxManifest(manifest, geckoId, gumroadReady) {
   return {
     ...manifest,
     browser_specific_settings: {
@@ -206,6 +207,7 @@ function buildFirefoxManifest(manifest, geckoId) {
         strict_min_version: FIREFOX_MIN_VERSION,
         data_collection_permissions: {
           required: ['none'],
+          ...(gumroadReady ? { optional: ['authenticationInfo'] } : {}),
         },
       },
     },
@@ -227,21 +229,26 @@ function inspectPng(filePath) {
 }
 
 function updateGumroadConfig(extSlug, productId, permalink) {
+  if (!/^[A-Za-z0-9_-]{8,}={0,2}$/.test(productId)) {
+    throw new Error('Invalid Gumroad internal product_id');
+  }
+  if (permalink !== undefined && !/^[A-Za-z0-9_-]+$/.test(permalink)) {
+    throw new Error('Invalid Gumroad permalink');
+  }
   const popupPath = path.join(ROOT, extSlug, 'popup.js');
   let src = fs.readFileSync(popupPath, 'utf8');
-  if (!productId || productId.length < 8) {
-    throw new Error(`Invalid Gumroad internal product_id: ${productId}`);
-  }
-  if (!/GUMROAD_PRODUCT_ID\s*=\s*['"][^'"]*['"]/.test(src)) {
+  const productIdDecl = /const\s+GUMROAD_PRODUCT_ID\s*=\s*['"][^'"]*['"];/;
+  if (!productIdDecl.test(src)) {
     throw new Error(`Could not find GUMROAD_PRODUCT_ID constant in ${extSlug}/popup.js`);
   }
-  src = src.replace(
-    /const\s+GUMROAD_PRODUCT_ID\s*=\s*['"][^'"]*['"];/,
-    `const GUMROAD_PRODUCT_ID = '${productId}';`
-  );
+  src = src.replace(productIdDecl, `const GUMROAD_PRODUCT_ID = '${productId}';`);
   if (permalink) {
+    const checkoutDecl = /const\s+CHECKOUT_URL\s*=\s*['"][^'"]*['"];/;
+    if (!checkoutDecl.test(src)) {
+      throw new Error(`Could not find CHECKOUT_URL constant in ${extSlug}/popup.js`);
+    }
     src = src.replace(
-      /const\s+CHECKOUT_URL\s*=\s*['"][^'"]*['"];/,
+      checkoutDecl,
       `const CHECKOUT_URL = 'https://arturian534.gumroad.com/l/${permalink}?wanted=true';`
     );
   }
@@ -388,7 +395,7 @@ function auditAndPackage(extCfg, { checkOnly = false, target = 'all' } = {}) {
     }
 
     if (buildFirefox) {
-      const ffManifestJson = JSON.stringify(buildFirefoxManifest(manifest, geckoId), null, 2) + '\n';
+      const ffManifestJson = JSON.stringify(buildFirefoxManifest(manifest, geckoId, Boolean(pid)), null, 2) + '\n';
       const ffEntries = zipFiles.map(f => ({
         name: f,
         data: f === 'manifest.json' ? Buffer.from(ffManifestJson, 'utf8') : fs.readFileSync(path.join(dir, f)),
@@ -416,41 +423,44 @@ function auditAndPackage(extCfg, { checkOnly = false, target = 'all' } = {}) {
 }
 
 // --- CLI Entrypoint ---
-const args = process.argv.slice(2);
-const checkOnly = args.includes('--check-only');
-const setGumroadIdx = args.indexOf('--set-gumroad');
-const permalinkIdx = args.indexOf('--permalink');
-const targetIdx = args.indexOf('--target');
-const target = targetIdx !== -1 ? args[targetIdx + 1] : 'all';
-if (!['all', 'chromium', 'firefox'].includes(target)) {
-  console.error(`Invalid --target value '${target}'. Expected: all | chromium | firefox`);
-  process.exit(1);
+function releaseOptions() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      'check-only': { type: 'boolean', default: false },
+      'set-gumroad': { type: 'string' },
+      permalink: { type: 'string' },
+      target: { type: 'string', default: 'all' },
+    },
+  });
+  const { target, permalink, 'check-only': checkOnly, 'set-gumroad': productId } = values;
+  if (!['all', 'chromium', 'firefox'].includes(target)) {
+    throw new Error(`Invalid --target value '${target}'. Expected: all | chromium | firefox`);
+  }
+  const unknownSlugs = positionals.filter(slug => !EXTENSIONS.some(ext => ext.slug === slug));
+  if (unknownSlugs.length) throw new Error(`Unknown extension(s): ${unknownSlugs.join(', ')}`);
+  const selected = positionals.length
+    ? EXTENSIONS.filter(ext => positionals.includes(ext.slug))
+    : EXTENSIONS;
+
+  if (productId !== undefined) {
+    if (checkOnly) throw new Error('--check-only cannot be combined with --set-gumroad');
+    if (selected.length !== 1) throw new Error('--set-gumroad requires specifying exactly ONE extension slug.');
+    updateGumroadConfig(selected[0].slug, productId, permalink);
+  } else if (permalink !== undefined) {
+    throw new Error('--permalink requires --set-gumroad');
+  }
+  return { selected, checkOnly, target };
 }
 
-const positional = args.filter((a, i) => {
-  if (a.startsWith('--')) return false;
-  if (setGumroadIdx !== -1 && i === setGumroadIdx + 1) return false;
-  if (permalinkIdx !== -1 && i === permalinkIdx + 1) return false;
-  if (targetIdx !== -1 && i === targetIdx + 1) return false;
-  return true;
-});
-
-const targetSlugs = positional.length ? positional : EXTENSIONS.map(e => e.slug);
-const selected = EXTENSIONS.filter(e => targetSlugs.includes(e.slug));
-if (selected.length === 0) {
-  console.error(`Unknown extension(s): ${positional.join(', ')}`);
-  process.exit(1);
-}
-
-if (setGumroadIdx !== -1) {
-  if (selected.length !== 1) {
-    console.error('--set-gumroad requires specifying exactly ONE extension slug.');
+const { selected, checkOnly, target } = (() => {
+  try {
+    return releaseOptions();
+  } catch (err) {
+    console.error(err.message);
     process.exit(1);
   }
-  const newPid = args[setGumroadIdx + 1];
-  const newPermalink = permalinkIdx !== -1 ? args[permalinkIdx + 1] : undefined;
-  updateGumroadConfig(selected[0].slug, newPid, newPermalink);
-}
+})();
 
 let anyError = false;
 console.log(`=== auto-capital Store Release Readiness & Packaging (target: ${target}) ===`);

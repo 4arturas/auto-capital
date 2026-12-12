@@ -101,7 +101,7 @@ HOW TO USE:
     Used solely to store the user's optional multi-page saved lead list and local PRO license activation state inside chrome.storage.local on the user's device.
     ```
 - **Are you using remote code?:** `No, I am not using remote code`
-- **Data usage checkboxes:** Leave all **9** top data-collection checkboxes **UNCHECKED**; check all **3** bottom certification checkboxes.
+- **Data usage:** Use the store's current definitions and account for optional license verification described below.
 
 ---
 
@@ -129,7 +129,7 @@ HOW TO USE:
 Lead Extractor ("the Extension") is developed by Silent Software.
 
 ## 1. Data Collection and Usage
-Lead Extractor operates **100% locally** within your web browser. We **do not** collect, store, transmit, or share any personal data, browsing history, extracted contacts, or website content on any external servers.
+Lead Extractor extracts and exports contacts locally. It does not send extracted contacts, browsing history, or website content to any server.
 
 ## 2. Permissions
 - **activeTab**: Used solely to access the currently open tab when you explicitly click the Extension icon.
@@ -137,10 +137,10 @@ Lead Extractor operates **100% locally** within your web browser. We **do not** 
 - **storage**: Used solely to save your optional multi-page lead list and local PRO activation status inside your browser's local storage.
 
 ## 3. Optional PRO License Verification
-If you choose to activate an optional PRO license key, the license key you enter is sent directly to Gumroad's license verification API (`api.gumroad.com`) solely to validate your purchase. No browsing or extracted page data is ever transmitted.
+When you verify a PRO license, the extension sends the entered key and product ID to Gumroad's license verification API (`api.gumroad.com`) solely to validate your purchase. Firefox asks for permission before the extension sends this data.
 
 ## 4. Third-Party Sharing
-No user, contact, or browsing data is ever sold, tracked, or transferred to third parties.
+Except for optional verification by Gumroad, the extension does not send user data to third parties. We do not sell user data.
 ```
 
 ---

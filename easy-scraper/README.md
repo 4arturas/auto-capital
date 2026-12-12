@@ -120,7 +120,7 @@ Easy Scraper reads and exports page content locally in your browser. It does not
 - **scripting**: Used solely to run the local table and list detection script on the active page upon your click.
 
 ## 3. Optional PRO License Verification
-If you choose to activate an optional PRO license key, the license key you enter is sent directly to Gumroad's license verification API (`api.gumroad.com`) solely to validate your purchase. No browsing or page data is ever transmitted.
+When you verify a PRO license, the extension sends the entered key and product ID to Gumroad's license verification API (`api.gumroad.com`) solely to validate your purchase. Firefox asks for permission before the extension sends this data. No browsing or page data is transmitted.
 
 ## 4. Third-Party Sharing
 We do not sell user data or share page content or browsing history. Gumroad receives your license key and the product ID only for the optional verification described above.

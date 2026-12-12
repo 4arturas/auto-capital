@@ -11,7 +11,7 @@ Perskaityk AGENTS.md (0, 4B ir 9.13 skiltis), STORE_FIXES.md bei PUBLISH_GUIDE.m
 Prisijunk prie esamos ~/.auto-capital-browser-profile CDP sesijos (127.0.0.1:9222) ir nuosekliai atlik visus darbus, kurių negalima atlikti iš darbinio kompiuterio be asmeninių parduotuvių paskyrų:
 1) Microsoft Edge Partner Center (3 skiltis): pridėk trūkstamą 1-ąjį raktažodį (patikrink, kad DOM'e yra visi 7 lustai prieš Save draft!) ir trūkstamus Large promotion tile (1400x560) failus, taip pat patikrink Order & Invoice Exporter kai baigsis In review.
 2) Gumroad Share -> Gumroad Discover (4 skiltis): visiems 6 produktams nustatyk Category ir suvesk po 5 Tags, bei paslėpk pašalinį produktą oovusf iš profilio.
-3) Mozilla Firefox Add-ons / AMO (5B skiltis + PUBLISH_GUIDE.md 6 skiltis): užregistruok nemokamą AMO kūrėjo paskyrą (Non-trader, be 3 plėtinių limito) ir iš karto įkelk visus 6 <slug>/<slug>-firefox.zip paketus.
+3) Mozilla Firefox Add-ons / AMO (5B skiltis): prieš įkeliant paketus patikrink Firefox sutikimą, PRO aktyvaciją ir eksportą pagal TESTING_GUIDE.md.
 4) Chrome Web Store (5A skiltis): patikrink ar jau padidintas >3 plėtinių limitas ir ar catalog-exporter v1.0.0 jau patvirtintas (jei taip - pateik likusius plėtinius ir išleisk catalog-exporter v1.0.1).
 5) Atlik 6 skilties automatinę viešų API patikrą, įrašyk gautus CWS / AMO nuorodų ID į STORE_FIXES.md / AGENTS.md / <slug>/README.md ir supušink į GitHub.
 ```
@@ -127,22 +127,9 @@ Kiekvienam produktui atidaryk nurodytą `Share` nuorodą, skiltyje **Gumroad Dis
 
 ---
 
-## 5B. Žingsnis po žingsnio: Mozilla Firefox Add-ons (`addons.mozilla.org` - visi 6 plėtiniai iškart, be limito)
+## 5B. Mozilla Firefox Add-ons (`addons.mozilla.org`)
 
-Darbiniame kompiuteryje visi 6 plėtiniai jau pritaikyti Firefox naršyklei (`popup.js` su atidėtu `Blob` URL atšaukimu bei `safeLocalGet`/`safeLocalSet`, o `scripts/release-prep.mjs` sugeneruoja AMO reikalavimus atitinkančius `<slug>/<slug>-firefox.zip` paketus), tačiau įkelti į AMO portalą reikia iš namų kompiuterio su asmenine Firefox paskyra:
-
-1. **Sugeneruok paketus namų kompiuteryje** (nes `*.zip` yra `.gitignore` ir į GitHub nekeliami):
-   ```bash
-   git pull
-   node scripts/release-prep.mjs
-   ```
-2. **Prisijunk prie AMO Developer Hub:** `https://addons.mozilla.org/developers/` (registracija $0, ES DSA skiltyje pasirink `Non-trader`, kad asmeninis adresas ir telefonas nebūtų rodomi viešai; 3 plėtinių limito čia nėra).
-3. **Sukelk visus 6 `<slug>/<slug>-firefox.zip` paketus** tiksliai pagal [`PUBLISH_GUIDE.md`](./PUBLISH_GUIDE.md) **6 skilties** lentelę:
-   - **Where to Host:** `On this site`.
-   - **Upload file:** `<slug>/<slug>-firefox.zip` (ne `<slug>.zip`!).
-   - **Do you need to submit source code?:** `No` (100 % neminifikuotas vanilla ES2022).
-   - **Categories (iki 2), Tags (5), Description, Privacy Policy ir 2 Screenshots (`1280x800`):** imk iš `PUBLISH_GUIDE.md` 6 skilties ir `<slug>/README.md` 3 bei 6 skilčių.
-4. Paskelbus įrašyk viešus `addons.mozilla.org` puslapių URL į `AGENTS.md` ir `<slug>/README.md`.
+Prieš įkeldamas kiekvieną paketą atlik [Firefox patikrą](./TESTING_GUIDE.md#5-firefox-patikra-prieš-pateikiant-amo). Tada vadovaukis [`PUBLISH_GUIDE.md`](./PUBLISH_GUIDE.md) 6 skiltimi. Paskelbus įrašyk viešus AMO puslapių URL į `AGENTS.md` ir atitinkamus `<slug>/README.md`.
 
 ---
 

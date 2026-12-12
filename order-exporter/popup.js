@@ -348,13 +348,17 @@ async function isDevInstall() {
 async function verifyLicenseKey(key, isRevalidation = false) {
   const cleanKey = key.trim();
   if (!cleanKey) return { ok: false, error: t.invalidKey };
-  if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase()) && (!GUMROAD_PRODUCT_ID || await isDevInstall())) {
-    return { ok: true };
+  if (MASTER_DEV_KEYS.includes(cleanKey.toUpperCase())) {
+    return !GUMROAD_PRODUCT_ID || await isDevInstall() ? { ok: true } : { ok: false, error: t.invalidKey };
   }
   if (!GUMROAD_PRODUCT_ID) return { ok: false, error: t.invalidKey };
 
   let response;
   try {
+    const gecko = globalThis.browser?.runtime?.getManifest?.()?.browser_specific_settings?.gecko;
+    if (gecko && !await browser.permissions.request({ data_collection: ['authenticationInfo'] })) {
+      return { ok: false, error: t.verifyError };
+    }
     response = await fetch('https://api.gumroad.com/v2/licenses/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

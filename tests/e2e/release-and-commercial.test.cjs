@@ -198,11 +198,60 @@ test('detectBotChallengeOnPage trips circuit-breaker on Cloudflare, Amazon valid
   assert.equal(await safeMod.detectBotChallengeOnPage(page), false);
 });
 
+test('Firefox PRO sends a license key only after consent for every extension', async t => {
+  const context = await browser.newContext({ locale: 'en-US' });
+  t.after(() => context.close());
+  await context.route('**/*', route => route.abort());
+  const payloads = [];
+  await context.route('https://api.gumroad.com/v2/licenses/verify', route => {
+    payloads.push(new URLSearchParams(route.request().postData()));
+    return route.fulfill({ json: { success: true, purchase: {} } });
+  });
+  await context.route(`${base}/*/popup.*`, route => {
+    const [, slug, file] = new URL(route.request().url()).pathname.split('/');
+    return route.fulfill({ path: path.join(root, slug, file) });
+  });
+  await context.addInitScript(() => {
+    chrome.tabs = { query: async () => [] };
+    chrome.storage = { local: { get: async () => ({}), set: async () => {} } };
+    chrome.management = { getSelf: async () => ({ installType: 'normal' }) };
+    window.consentRequests = [];
+    window.browser = {
+      runtime: { getManifest: () => ({ browser_specific_settings: { gecko: {
+        data_collection_permissions: { required: ['none'], optional: ['authenticationInfo'] },
+      } } }) },
+      permissions: { request: async permissions => {
+        window.consentRequests.push(permissions);
+        return window.consentGranted === true;
+      } },
+    };
+  });
+  const page = await context.newPage();
+  for (const [index, slug] of SLUGS.entries()) {
+    await page.goto(`${base}/${slug}/popup.html`);
+    await page.click('#btn-pro');
+    await page.fill('#pro-input', 'synthetic-customer-key');
+    await page.click('#btn-verify');
+    await page.waitForFunction(() => !document.getElementById('btn-verify').disabled);
+    assert.equal(payloads.length, index, `${slug} sent the key without consent`);
+    assert.equal(await page.locator('#pro-pill').isVisible(), false, slug);
+
+    await page.evaluate(() => { window.consentGranted = true; });
+    await page.click('#btn-verify');
+    await page.locator('#pro-pill').waitFor({ state: 'visible' });
+    assert.deepEqual(await page.evaluate(() => window.consentRequests), [
+      { data_collection: ['authenticationInfo'] },
+      { data_collection: ['authenticationInfo'] },
+    ], slug);
+    assert.equal(payloads.length, index + 1, slug);
+    assert.equal(payloads[index].get('license_key'), 'synthetic-customer-key', slug);
+  }
+});
+
 test('release-prep.mjs audits and packages all 6 extensions for both Chromium and Firefox AMO', () => {
   const out = execFileSync(process.execPath, [path.join(root, 'scripts/release-prep.mjs')], { cwd: root, encoding: 'utf8' });
-  assert.match(out, /\[READY \(PRO\+STORE\)\] easy-scraper v1\.1\.1/);
-  assert.match(out, /\[READY \(PRO\+STORE\)\] lead-extractor v1\.0\.1/);
   for (const slug of SLUGS) {
+    assert.ok(out.includes(`[READY (PRO+STORE)] ${slug} v`), slug);
     const chromiumZip = path.join(root, slug, `${slug}.zip`);
     const firefoxZip = path.join(root, slug, `${slug}-firefox.zip`);
     assert.equal(fs.existsSync(chromiumZip), true);
@@ -220,6 +269,7 @@ test('release-prep.mjs audits and packages all 6 extensions for both Chromium an
         strict_min_version: '140.0',
         data_collection_permissions: {
           required: ['none'],
+          optional: ['authenticationInfo'],
         },
       },
     });

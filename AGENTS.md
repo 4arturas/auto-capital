@@ -8,7 +8,7 @@ Baigęs užduotį, papildyk atitinkamą šio failo skiltį, jei radai patikrint�
 
 > **Darbų ir testavimo gidai (bet kuriam DI harness'ui ar kūrėjui):**
 > - Parduotuvių ir raktažodžių auditas bei likę taisymai (Edge Search terms, Gumroad Discover tags, CWS limitas): žr. [`STORE_FIXES.md`](./STORE_FIXES.md).
-> - Automatinis Playwright MV3 PRO E2E ir saugus anti-ban komercinių svetainių testavimas (visiems 6 plėtiniams): žr. [`TESTING_GUIDE.md`](./TESTING_GUIDE.md).
+> - Testavimas: regresijos, Playwright MV3 ir vietiniai HTML maketai - [`TESTING_GUIDE.md`](./TESTING_GUIDE.md).
 > - Visų 6 plėtinių paruošimas, atnaujinimas ir publikavimas į Gumroad / CWS / Edge / Firefox AMO: žr. [`PUBLISH_GUIDE.md`](./PUBLISH_GUIDE.md).
 
 ## 0. Bendros darbo taisyklės bet kuriam DI agentui / harness'ui (PRIVALOMA)
@@ -31,7 +31,7 @@ Baigęs užduotį, papildyk atitinkamą šio failo skiltį, jei radai patikrint�
 - **Teisinis / DSA statusas:**
   - **Chrome Web Store:** `This is a non-trader account` (apsaugo asmeninį namų adresą ir telefoną nuo viešo skelbimo pagal ES DSA).
   - **Microsoft Partner Center (Edge):** `Individual` paskyra ($0 registracija, be įmonės dokumentų).
-  - **Mozilla Add-ons (Firefox AMO):** Firefox Account ($0 registracija, **nėra 3 plėtinių limito**; ES DSA skiltyje kaip ir CWS pasirenkama `Non-trader`, kad asmeninis adresas ir telefonas nebūtų viešinami, arba `Trader`, jei norima skelbti prekiautojo rekvizitus).
+  - **Mozilla Add-ons (Firefox AMO):** Firefox Account ($0 registracija); ES DSA skiltyje deklaruok faktinį prekiautojo statusą.
 - **Kūrėjo pultai:**
   - **Chrome Web Store DevConsole:** `https://chrome.google.com/webstore/devconsole/753500a1-fcd7-4db2-ba6f-166558c9eb53`
   - **Microsoft Edge Partner Center:** `https://partner.microsoft.com/en-us/dashboard/microsoftedge/overview`
@@ -96,12 +96,13 @@ MV3 ir UI pavyzdžiai yra `easy-scraper` aplanke; naujai licencijos patikrai tai
    - Aktyvuok tik gavęs sėkmingą HTTP atsakymą, `success === true` ir `purchase` objektą be `refunded` / `chargebacked`. Tinklo klaidos, netinkamas atsakymas ir rakto formatas pirkimo nepatvirtina. Išsaugotą aktyvaciją susiek su konkrečiu produkto ID.
    - Kol produkto ID nenustatytas, slėpk pirkimo mygtuką. Įvedus produkto ID, neperkelk nesukonfigūruoto režimo bandomosios aktyvacijos į klientų režimą.
    - Jei reikia bandomojo rakto su sukonfigūruotu produktu, kaip `lead-extractor`, leisk jį tik išpakuotame kūrėjo plėtinyje: `chrome.management.getSelf()` grąžina `installType === 'development'` be papildomo `management` leidimo. Parduotuvės pakete naudok įprastą Gumroad patikrą.
+   - Firefox pakete prieš siunčiant raktą iš naudotojo aktyvavimo veiksmo paprašyk `authenticationInfo` duomenų perdavimo leidimo. Atsisakius palik nemokamą režimą ir nesiųsk užklausos.
 
 ### 2.5. `.zip` pakavimas parduotuvėms (Chromium + Firefox AMO)
 
-Vienintelis kanoninis pakavimo ir pre-publish audito įrankis yra `node scripts/release-prep.mjs` (veikia identiškai Windows ir Linux be jokių išorinių priklausomybių). Vienu paleidimu jis sugeneruoja **abu** archyvus:
+Audituok su `node scripts/release-prep.mjs --check-only` (failų nekeičia; negalima derinti su `--set-gumroad`). Komanda be šios vėliavėlės generuoja **abu** archyvus; `--target chromium` arba `--target firefox` apriboja pakavimą. Pakavimui reikia bent vieno vietinio ZIP tikrintuvo: `python3`, `python`, `tar` arba `unzip`.
 - `<slug>/<slug>.zip` - Chromium paketas (**Chrome Web Store** ir **Microsoft Edge Add-ons**), švarus be `browser_specific_settings`.
-- `<slug>/<slug>-firefox.zip` - **Mozilla Firefox Add-ons (AMO)** paketas su automatiškai įterptu `browser_specific_settings.gecko` (`id: "<slug>@silentsoftware.dev"`, `strict_min_version: "140.0"`, `data_collection_permissions.required: ["none"]`).
+- `<slug>/<slug>-firefox.zip` - Firefox 140+ paketas. `release-prep` įterpia `gecko.id`; jei sukonfigūruotas Gumroad, deklaruoja pasirenkamą `authenticationInfo` šalia `required: ["none"]`. Prieš pateikdamas AMO įvykdyk [Firefox patikrą](./TESTING_GUIDE.md#5-firefox-patikra-prieš-pateikiant-amo).
 
 Privalomos kelių naršyklių taisyklės (automatiškai tikrinamos `release-prep.mjs`):
 - `manifest.json` `name` ilgis privalo būti `2..45` simboliai (griežtas AMO `addons-linter` limitas), `description` `<= 132` simboliai.
@@ -165,7 +166,7 @@ echo "✅ Sėkmingai sukurtas: $(pwd)/<ext-folder>.zip"
    - **Single purpose description\*:** 1 sakinys anglų k., ką tiksliai daro plėtinys.
    - **Permission justification\*:** atskiras 1 sakinio paaiškinimas kiekvienam `manifest.json` leidimui (`activeTab`, `scripting`, `storage` ir kt.).
    - **Are you using remote code?:** privalomai pasirink **`No, I am not using remote code`**.
-   - **Data usage:** visus **9 viršutinius duomenų rinkimo kvadratėlius palik TUŠČIUS (nepažymėtus)**; visus **3 apatinius patvirtinimo kvadratėlius** (*I certify that the following disclosures are true*) **PAŽYMĖK varnelėmis (✅)**.
+   - **Data usage:** vadovaukis dabartinėmis parduotuvės kategorijomis ir faktiniu paketo veikimu. Atskirai įvertink pasirenkamą licencijos rakto perdavimą Gumroad; neišsiųsti svetainių duomenys ir perduodamas raktas nėra tas pats. Patvirtink deklaraciją tik ją patikrinęs.
    - **Privacy policy URL\*:** įklijuok to plėtinio GitHub Gist URL.
 4. **Pateikimas:** spausk **Save draft** -> **Submit for review** -> pažymėk **Publish automatically after it has passed review** (patikra paprastai užtrunka 24–72 val.).
 
@@ -190,7 +191,7 @@ Microsoft Edge parduotuvė priima **tą patį `<ext>.zip` archyvą**, registraci
 2. **Packages:** įkelk tą patį `<ext>.zip` failą.
 3. **Availability:** palik matomą visoms rinkoms (*Public*).
 4. **Properties:** pasirink **Category\*** -> `Productivity` (arba *Search Tools* / *Developer Tools*); *Website* ir *Support contact* gali likti tušti; *Mature content* — nepažymėta. Spausk **Save**.
-5. **Privacy:** įklijuok GitHub Gist **Privacy policy URL**; į klausimą *Does your extension collect personal data?* pasirink **No**.
+5. **Privacy:** įklijuok GitHub Gist **Privacy policy URL** ir atsakyk pagal dabartines Edge kategorijų apibrėžtis bei faktinį duomenų perdavimą, įskaitant pasirenkamą PRO licencijos patikrą.
 6. **Store listings:**
    - Įklijuok tą patį anglišką **Description**.
    - Įkelk **visus 5 vaizdo failus**: `Extension logo` (`store_icon_128x128.png`), `Small promotion tile` (`small_promo_440x280.png`), `Large promotion tile` (`marquee_promo_1400x560.png`) ir 2 `Screenshots` (`store_screenshot_1_1280x800.png`, `store_screenshot_2_1280x800.png`).
@@ -205,29 +206,9 @@ Microsoft Edge parduotuvė priima **tą patį `<ext>.zip` archyvą**, registraci
 
 ## 4B. Sudiegimas ir publikavimas į Mozilla Firefox Add-ons (AMO)
 
-Daugiakanalė distribucija (Chrome Web Store + Microsoft Edge Add-ons + Firefox AMO) didina bendrą organinį pasiekiamumą ir pardavimus: įrankis, kuris lėčiau įsibėgėja Chrome ar Edge paieškoje, gali užimti laisvesnę nišą Firefox kataloge. Be to, AMO registracija nemokama ($0) ir **neturi 3 plėtinių limito**, todėl visus 6 plėtinius galima publikuoti iš karto.
+Atlik [Firefox patikrą](./TESTING_GUIDE.md#5-firefox-patikra-prieš-pateikiant-amo). Kūrėjo raktas nepatikrina Gumroad ryšio ar Firefox leidimo dialogo.
 
-### 4B.1. Lokalus testavimas Firefox naršyklėje
-1. Sugeneruok paketus: `node scripts/release-prep.mjs`.
-2. Firefox naršyklėje atidaryk `about:debugging#/runtime/this-firefox`.
-3. Spausk **Load Temporary Add-on...** ir pasirink `<slug>/<slug>-firefox.zip`.
-4. Patikrink nuskaitymą, CSV atsisiuntimą, kopijavimą ir `PRO-2026` aktyvaciją (laikinai įkeltas plėtinys grąžina `installType === 'development'`).
-
-### 4B.2. Plėtinio publikavimas `addons.mozilla.org` (AMO Developer Hub)
-1. Prisijunk prie `https://addons.mozilla.org/developers/` -> **Submit a New Add-on**.
-2. **Where to Host:** pasirink **On this site** (*Listed on addons.mozilla.org*) -> **Continue**.
-3. **Upload Version:** įkelk **`<slug>/<slug>-firefox.zip`** (NE Chromium `<slug>.zip`!). Palauk, kol `addons-linter` parodys žalią patvirtinimą be klaidų.
-4. **Do you need to submit source code?:** pasirink **No** (visas mūsų JS kodas faile `popup.js` ir `*-engine.js` yra 100 % neminifikuotas, nebundlintas vanilla ES2022).
-5. **Describe Add-on:**
-   - **Name:** iš `manifest.json` (iki 45 simbolių).
-   - **Add-on URL (slug):** pvz., `easy-scraper`, `lead-extractor`, `catalog-price-exporter`, `property-exporter`, `review-exporter`, `order-invoice-exporter`.
-   - **Summary (iki 250 simbolių):** įklijuok `manifest.json` `description`.
-   - **Description:** įklijuok pilną aprašą iš `<slug>/README.md` 3 skilties.
-   - **Categories (iki 2 kategorijų):** AMO neturi bendrinės `Productivity` kategorijos, todėl rinkis iš tikrojo AMO sąrašo (`Web Development`, `Shopping`, `Search Tools`, `Download Management` - tiksli lentelė yra `PUBLISH_GUIDE.md` 6 skiltyje).
-   - **License:** pasirink **Custom License** (pavadinimas `Proprietary Freemium License`, tekstas: `Copyright (c) Silent Software. All rights reserved. Free tier use permitted; PRO features require a valid license key.` - nenaudok MIT/MPL, jei nenori skelbti kaip atvirojo kodo).
-   - **Privacy Policy:** pažymėk varnelę ir įklijuok `PRIVACY_POLICY.md` tekstą iš `<slug>/README.md` 6 skilties.
-   - **Notes to Reviewer:** trumpai paaiškink: *"100% local on-click DOM extraction via activeTab + scripting (unminified vanilla JS in popup.js and *-engine.js, zero background scripts, zero analytics). Free tier exports up to 15 rows offline; optional PRO license verification sends only product_id and the user-entered key to https://api.gumroad.com/v2/licenses/verify."* (norint, kad recenzentas galėtų patikrinti PRO, galima pridėti 1 nemokamą Gumroad testinį raktą).
-6. **Manage Listing -> Images:** po pateikimo įkelk `img/store_screenshot_1_1280x800.png` ir `img/store_screenshot_2_1280x800.png`.
+Publikavimas: [AMO pateikimas ir metaduomenys](./PUBLISH_GUIDE.md#6-mozilla-firefox-add-ons-amo).
 
 ---
 
@@ -305,16 +286,16 @@ Ruošiant bet kurį `auto-capital` plėtinį publikavimui, agentas privalo paruo
    <Extension Name> ("the Extension") is developed by Silent Software.
 
    ## 1. Data Collection and Usage
-   <Extension Name> operates **100% locally** within your web browser. We **do not** collect, store, transmit, or share any personal data, browsing history, or website content on any external servers.
+   <Extension Name> extracts and exports data locally. It does not send browsing history or website content to any server.
 
    ## 2. Permissions
    - **<permission>**: Used solely to <exact local action when triggered by the user>.
 
    ## 3. Optional PRO License Verification
-   If you choose to activate a PRO license key, the key you enter is sent directly to Gumroad's verification API solely to validate your purchase.
+   When you verify a PRO license, the extension sends the entered key and product ID to Gumroad solely to validate your purchase. In Firefox, the extension first requests permission to send that data.
 
    ## 4. Third-Party Sharing
-   No user or browsing data is ever sold or transferred to third parties.
+   Except for optional verification by Gumroad, the extension does not send user data to third parties. We do not sell user data.
    ```
 7. **Gumroad aprašų rinkinys:**
    - **Gumroad Description:** įžanginis sakinys (`Unlock UNLIMITED ... with a one-time Lifetime PRO License Key.`), `WHAT YOU GET:` (5 punktai) ir `HOW TO ACTIVATE:` (3 žingsniai su `🔑` ir `✓`).
@@ -393,7 +374,7 @@ Ieškant sekančių `auto-capital` įrankių idėjų, taikomi 4 griežti kriteri
 
 ### 9.2. Chrome Web Store (`devconsole`)
 - Po sėkmingo „Submit for review“ viršuje rodoma `Status: Pending review`; aprašymo limitas — 16 000 simbolių (1734 simbolių aprašas praėjo).
-- Privacy practices: 9 duomenų rinkimo punktai paliekami **nepažymėti**, 3 apatiniai sertifikavimo punktai **pažymimi**; remote code = `No, I am not using remote code`.
+- Privacy practices: atsakymus parink pagal 3.3 skiltį, ne pagal laukų indeksus.
 - Patogu pirmiausia išsaugoti juodraštį (`Save draft`), tada pateikti (`Submit for review`) su varnele „Publish automatically after it has passed review“.
 - DevConsole publisher vardas gali būti rodomas `Silent Software!` (su šauktuku) — tai esamas paskyros vardas, ne klaida.
 
@@ -404,7 +385,7 @@ Ieškant sekančių `auto-capital` įrankių idėjų, taikomi 4 griežti kriteri
   - aprašymas — `textarea[id*="textarea_description"]` (šiuo atveju `#formly_2_textarea_description_1`);
   - paieškos frazės — `input#search-term-0` … `input#search-term-6` (≤ 7 frazės, ≤ 30 simbolių, ≤ 21 žodis);
   - ekrano nuotraukos — mygtukas `Add Image` atidaro file chooser; po įkėlimo palauk ir patikrink `img[alt^="Screenshot"]` (turi būti abu 1280×800).
-- **Privacy** (`.../privacy`): checkbox'ai yra `v6_he-checkbox` su shadow DOM `input`. Pirmi 9 (duomenų rinkimas) turi likti `false`, paskutiniai 3 (sertifikavimas) — `true`. Po užpildymo `Save & Continue`.
+- **Privacy** (`.../privacy`): checkbox'ai yra `v6_he-checkbox` su shadow DOM `input`. Tikrink laukus pagal jų tekstą; žr. 4.3 skiltį. Po užpildymo `Save & Continue`.
 - **Submit** (`.../submission`): pasirink `#testerInfoNo` („No, testers can access…“); tada certification notes tampa neprivalomi, o textarea — `readOnly`. Jei nori palikti pastabas, laikinai nuimk `readonly`, įrašyk tekstą ir spausk header mygtuką `Publish`. Sėkmė → `.../packages/dashboard` su `Extension status: In review`.
 - Po submit patikrink `.../packages/dashboard`: turi būti `In review`, o ne `In draft`.
 
@@ -459,11 +440,11 @@ Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
 - **`lead-extractor.zip` pakavimas Linux aplinkoje:** `powershell.exe` gali nebūti, todėl naudok Python `zipfile` su sąrašu `manifest.json,popup.html,popup.js,lead-engine.js,icon16.png,icon48.png,icon128.png` (failai ties `.zip` šaknyje). Prieš įkeldamas patikrink `unzip -t`.
 - **Edge paketo įkėlimas:** „Something went wrong“ dažniausiai reiškia, kad failas įkeltas per paslėptą `input[type=file]` be pilno Angular įvykių ciklo. Patikimesnis būdas: spausk **„Browse your files“** ir naudok `page.waitForEvent('filechooser')`; po to palauk, kol atsiras „Your current package has been verified“, ir tik tada `Continue`.
 - **Edge Properties:** kategorija yra native `<select id="formly_8_customselect_propertyDetails.category_1">`; pasirink `Productivity`, palik tuščius Website/Support, `Save & Continue`.
-- **Edge Privacy:** 4 matomi `textarea` (single purpose, activeTab, scripting, storage) + 12 `v6_he-checkbox` (9 duomenų rinkimo palik `false`, 3 sertifikavimo — `true`); privacy URL input yra vienintelis `input[type=text]`. Remote code klausimas yra `v6_he-radio` pora (numatytas „No“).
+- **Edge Privacy:** matomi `textarea` laukeliai skirti paskirčiai ir leidimams, privacy URL - `input[type=text]`. Remote code klausimas yra `v6_he-radio` pora.
 - **Edge Store listings:** `Extension name` yra `disabled` (imamas iš `manifest.json`), todėl SEO pavadinimo pakeisti negalima neperleidus paketo. Failų input eilė: `[logo, small promo, screenshot, large promo]`; screenshot įkėlimui reikia spausti sekcijos `v6_he-button.spacer-sm-bottom` kiekvienam papildomam paveikslėliui. Po `Save draft` puslapis gali grįžti į `properties` — tai normalu, listing lieka išsaugotas (`Complete`).
 - **Edge Search terms:** įvedimas vyksta per `input#last-search-item` + `Enter` kiekvienai frazei; laukas po kiekvieno įvedimo atsikuria.
 - **CWS naujas item:** įkelk `.zip` per „New item“ dialogą; gaunamas ID iškart. **Kategorijos spąstai:** sąraše „PRODUCTIVITY“ yra `disabled` grupės antraštė (`li[role=option]` su `OWXEXe-OWB6Me`), o pasirenkama kategorija yra vaikinė — rink **„Workflow and planning“** (tinka duomenų eksporto įrankiui). Rinkti reikia realiu pelės kliku (`page.mouse.click(x,y)`) tos `li` centro, nes Playwright `click()` blokuoja Material overlay, o `li.click()` per JS Angular neapdoroja.
-- **CWS Privacy:** 4 `textarea` (single purpose, activeTab, scripting, storage), vienintelis `input[type=text]` — privacy URL, 12 checkbox (`0–8` palik `false`, `9–11` — `true`). Atskiro remote-code klausimo šioje formoje nėra.
+- **CWS Privacy:** `textarea` laukeliai skirti paskirčiai ir leidimams, privacy URL - `input[type=text]`. Atskiro remote-code klausimo šioje formoje tuo metu nebuvo.
 - **CWS submit:** `Submit for review` aktyvus tik kai kategorija išsaugota; dialoge palik varnelę „Publish automatically after it has passed review“ ir spausk dialogo `Submit for review`. Sėkmė → `Status: Pending review`.
 - **Nauji ID (Lead Extractor):** CWS `pejfcfdcamfmmgmcmiogklcehbfdfdmc`; Edge Product `c557144c-7b24-4cd8-aa81-02bb0811c3cc`, Store ID `0RDCKF0HBH09`, CRX ID `ahdcbggnondfjpogamnnhmhbmimhcflf`; Gumroad `lead-extractor-pro`, `product.id = v6GdedvLfG2IGyvfyx43NQ==`; Gist `0c42f3c0fb4ba728bbb128e9df60e8d9`.
 - **CWS atmetimas dėl „excessive keywords“ (2026-12, Lead Extractor):** pirmoji versija atmesta (`Violation type: Spam and placement in the Store`, `Yellow Argon`) todėl, kad apraše buvo išvardinti socialiniai tinklai „LinkedIn, X/Twitter, Instagram, Facebook, GitHub, YouTube, TikTok, and Telegram“. Taisyklė: **niekada nevardyk prekės ženklų sąrašo apraše** — rašyk bendrai („professional and social media profile URLs from major networks“). Ištaisius aprašą, pakanka `Save draft` → `Submit for review` tame pačiame item’e (naujo ID nereikia); statusas grįžta į `Pending review`.
@@ -483,7 +464,6 @@ Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
 - **Paketo įkėlimas esamam plėtiniui:** `Upload new package` → dialoge `input[type=file]` (`.zip,.crx`) → `setInputFiles`, po −8 s `Draft Version` pasikeičia. Papildomas `Proceed`/`OK` spaudimas nebereikalingas, bet nekenkia.
 - **Kategorijos ir kalbos pasirinkimas:** abu laukai yra `[role=combobox]` (`0` = Category, `1` = Language). Patikimiausia: paspausti combobox, **įvesti tekstą** (`page.keyboard.type('English')`) ir spausti realiu pelės paspaudimu `[role=option]` su tiksliu tekstu (`Workflow and planning`, `English`). Kitu atveju pasirinkimas lieka „Select a language“, ir `Submit` lieka `disabled`.
 - **Paveikslų įkėlimas:** 4 `input[type=file]` (`multiple=false`) tvarka yra `[Store icon, Screenshots, Small promo tile, Marquee promo tile]`; antras screenshot įkeliamas į tą patį Screenshots lauką (`setInputFiles` antrą kartą), ir abu atsiranda kaip `Screenshot 1` / `Screenshot 2`. Laukus rasti pagal tėvinio bloko tekstą, nes po įkėlimo indeksai gali kisti.
-- **Privacy forma:** 4 `textarea` (`Single purpose`, `activeTab`, `scripting`, `storage`), vienas `input[type=text]` — Gist URL, 12 checkbox (`0–8` = `false`, `9–11` = `true`). Remote-code radio šioje formoje nerodomas.
 ### 9.12. Kodo peržiūros pataisymai (2026-12-11)
 - **Deduplikacijos raktas neturi mažinti kelio raidžių:** `canonicalProductUrl` (`catalog-engine.js`) ir `normalizeRowUrlKey` (`catalog-exporter/popup.js`) anksčiau vertė visą `pathname` ir užklausos reikšmes į mažąsias raides. Tai sulieja skirtingus produktus (`/products/Red-Shirt` ir `/products/red-shirt`) case-sensitive serveriuose. Mažinti galima tik `origin` ir parametrų vardus, o kelio bei reikšmių raidžių dydį išsaugoti.
 - **`LICENSE_SCOPE` privalo būti eilutė:** `property-exporter` ir `order-exporter` turėjo `GUMROAD_PRODUCT_ID || true`. Tuščio produkto ID atveju saugoma reikšmė būtų `true` (boolean), o nuskaitymas lygina su ta pačia konstantu — todėl visur naudok `|| 'development'`, kaip `catalog-exporter` ir `review-exporter`.
@@ -507,10 +487,10 @@ Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
 
 ## 10. Automatinis MV3 PRO E2E testavimas su Playwright (`TESTING_GUIDE.md`)
 
-Prieš publikuojant plėtinį (arba išleidžiant atnaujinimą), plėtinį galima automatiškai ištestuoti naršyklėje kaip tikram PRO vartotojui ant gyvų svetainių:
+Prieš publikuodamas plėtinį (arba išleisdamas atnaujinimą), paleisk regresijas ir PRO scenarijus su vietiniais maketais:
 - Pilnas testavimo gidas bet kuriam DI agentui ir kūrėjui: [`TESTING_GUIDE.md`](./TESTING_GUIDE.md).
 - **Pagrindinis principas („Staged Temp Extension“):** produkcinis `manifest.json` (`["activeTab", "scripting", "storage"]`) lieka 100 % nepaliestas, o Playwright testų paleidiklis (`tests/e2e/*.e2e.mjs`) nusikopijuoja plėtinį į `os.tmpdir()`, laikinoje kopijoje prideda `__test_sw.js` (`extId` nustatymui), `<all_urls>` + `tabs` ir `chrome.tabs.query` maršrutizatorių į atidarytą `https://` tabą, bei paleidžia `chromium.launchPersistentContext(..., { channel: 'chromium', headless: true })`.
-- Testas automatiškai patikrina FREE 15 įrašų limitą, bandomąją PRO aktyvaciją, Multi-Page sujungimą ir deduplikaciją per `chrome.storage.local`, filtrus, tikrą CSV failo atsiuntimą (`download` event su UTF-8 BOM), TSV iškarpinę ir realių svetainių duomenų švarą.
+- Testai tikrina nemokamą limitą, PRO aktyvaciją, išsaugotų duomenų sujungimą, filtrus, CSV atsisiuntimą ir TSV iškarpinę.
 - Esami rinkiniai (paleidžiama iš repo šaknies; prieš tai `cd tests/e2e && npm install`, jei dar nėra `node_modules`):
   ```bash
   node tests/e2e/easy-scraper.e2e.mjs       # 69/69
@@ -525,5 +505,4 @@ Prieš publikuojant plėtinį (arba išleidžiant atnaujinimą), plėtinį galim
 - **Windows spąstai:** `harness.mjs` naudoja `channel: 'chromium'`, bet Playwright bundled Chromium gali būti neįdiegtas (`Executable doesn't exist ... chromium-XXXX`). Visi šeši `tests/e2e/*.e2e.mjs` dabar turi automatinį atsarginį persijungimą į `channel: 'msedge'` ir 4 s ribotą `context.close()` laikmatį, todėl `harness.mjs` lieka nepaliestas.
 - **Edge `browser.close()` gali pakibti po `node --test`:** visi testai praeina, bet procesas laukia Edge pagalbinių procesų. Paleidžiant su `node --test --test-force-exit tests/e2e/<ext>.test.cjs`, procesas švariai užsidaro su `exit code 0` iškart po visų testų pabaigos.
 - **Vietinės regresijos be išorinių svetainių:** komandos [Property Exporter README](./property-exporter/README.md) ir [Review Exporter README](./review-exporter/README.md). Jei MV3 rinkiniui trūksta Playwright Chromium, iš `tests\e2e` paleisk `npx playwright install chromium`. Jei Edge pakimba jau po patikrų, patikrink `browser.close()` su tuščia sesija ir atskirai nurodyk scenarijų rezultatą bei tai, ar testų procesas užsibaigė.
-- **Cross-platform `.zip` pakavimas ir pre-publish auditas (`scripts/release-prep.mjs`):** `node scripts/release-prep.mjs` be jokių išorinių priklausomybių (pure Node `zlib`) patikrina visų 6 plėtinių `manifest.json`, JS sintaksę, 24-bit RGB no-alpha parduotuvių PNG, CWS prekės ženklų higieną ir sukuria švarius 7 failų `.zip` archyvus; sukūrus Gumroad produktą naudok `node scripts/release-prep.mjs <slug> --set-gumroad "<base64_id>" --permalink "<slug>-pro"`.
-- **Saugus anti-ban komercinių svetainių testavimas (`tests/e2e/safe-commercial-test.mjs`):** niekada nenaršyk Amazon, Booking, Zillow ar LinkedIn su `headless` crawleriu. Naudok 3 saugius režimus: `--archetypes` (100 % offline komerciniai DOM maketai su blokuotu tinklu), `--cdp-inspect --port 9222` (vienkartinis pasyvus read-only `*-engine.js` paleidimas žmogaus atidarytame tabe be `goto`/scroll/click ir su CAPTCHA/WAF circuit-breakeriu) bei `--capture` / `Ctrl+S .mhtml` -> `--replay` (išsaugotų puslapių 100 % offline MV3 pakartojimas iš gitignoruoto `tests/fixtures/commercial/`).
+- **Komercinio DOM regresijos:** pagal nutylėjimą naudok vietinius `--archetypes` maketus. Svetainės kopiją naudok tik turėdamas leidimą, pašalink privačius duomenis ir laikyk ją ignoruojamame `tests/fixtures/commercial/`; žr. [`TESTING_GUIDE.md`](./TESTING_GUIDE.md).

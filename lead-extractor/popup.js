@@ -332,6 +332,11 @@ async function verifyLicenseKey(key) {
     const self = await chrome.management?.getSelf?.().catch(() => null);
     return !GUMROAD_PRODUCT_ID || self?.installType === 'development';
   }
+  if (!GUMROAD_PRODUCT_ID) return false;
+  const gecko = globalThis.browser?.runtime?.getManifest?.()?.browser_specific_settings?.gecko;
+  if (gecko && !await browser.permissions.request({ data_collection: ['authenticationInfo'] })) {
+    throw new Error('License transmission permission denied');
+  }
 
   const response = await fetch('https://api.gumroad.com/v2/licenses/verify', {
     method: 'POST',
