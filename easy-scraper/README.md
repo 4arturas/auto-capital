@@ -22,6 +22,7 @@ echo "✅ Sėkmingai sukurtas: $(pwd)/easy-scraper.zip"
 | **Gumroad permalink** | `unptmq` |
 | **Gumroad internal product ID** | `oonvDqnDc_DQeaC7upUTBw==` (įrašytas į `popup.js`) |
 | **Firefox Add-ons (AMO) ID** | `easy-scraper@silentsoftware.dev` (paketas `easy-scraper/easy-scraper-firefox.zip`, generuojamas per `node scripts/release-prep.mjs easy-scraper`) |
+| **Firefox AMO puslapis** | `https://addons.mozilla.org/firefox/addon/easy-scraper-silent-software/` — `Awaiting Review` (pateikta 2026-12-12) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/cff4b3bd941edb11fdb123b51dd20b01` |
 
 ---

@@ -7,6 +7,7 @@
  * - Gumroad profile: the 6 paid products, EUR 9.99 price, no leftover free product.
  *   Discover tags are checked only when Gumroad exposes them; from 2026-12 the public
  *   profile payload has no `tags` field, so they must be checked in the editor while logged in.
+ * - Mozilla AMO API per gecko ID: public listing exists after review (`WARN` before that).
  *
  * Usage:
  *   node scripts/store-audit.mjs            # human report, exit 1 on any FAIL
@@ -33,6 +34,15 @@ export const GUMROAD_PRODUCTS = [
   ['property-exporter', 'jzffq'],
   ['review-exporter', 'gebdu'],
   ['order-exporter', 'hildeq'],
+];
+
+export const AMO_PRODUCTS = [
+  ['easy-scraper', 'easy-scraper@silentsoftware.dev'],
+  ['lead-extractor', 'lead-extractor@silentsoftware.dev'],
+  ['catalog-exporter', 'catalog-exporter@silentsoftware.dev'],
+  ['property-exporter', 'property-exporter@silentsoftware.dev'],
+  ['review-exporter', 'review-exporter@silentsoftware.dev'],
+  ['order-exporter', 'order-exporter@silentsoftware.dev'],
 ];
 
 export const EXPECTED_SEARCH_TERMS = 7;
@@ -96,6 +106,18 @@ export function auditEdge(slug, details) {
   return { slug, level: problems.length ? 'FAIL' : 'PASS', version: info.version, firstKeyword: info.keywords[0] || '(none)', problems };
 }
 
+/** AMO lists an add-on only after review, so 401/404 mean `WARN`, not `FAIL`. */
+export function auditAmo(slug, status, addon) {
+  // AMO answers 401 while the add-on waits in review, 404 if it is gone.
+  if (status === 401 || status === 403 || status === 404) {
+    return { slug, level: 'WARN', problems: [`not public yet (AMO HTTP ${status})`] };
+  }
+  if (status !== 200 || !addon) return { slug, level: 'FAIL', problems: [`AMO HTTP ${status}`] };
+  const problems = [];
+  if (!addon.guid) problems.push('response has no guid');
+  return { slug, level: problems.length ? 'FAIL' : 'PASS', version: addon.current_version?.version || '', problems };
+}
+
 export function auditGumroad(products) {
   const byPermalink = new Map(products.map(product => [product.permalink, product]));
   const results = [];
@@ -126,7 +148,7 @@ async function fetchJson(url) {
 }
 
 export async function runAudit() {
-  const report = { edge: [], gumroad: [], errors: [] };
+  const report = { edge: [], gumroad: [], amo: [], errors: [] };
 
   for (const [slug, crxId] of EDGE_PRODUCTS) {
     try {
@@ -146,6 +168,17 @@ export async function runAudit() {
     }
   }
 
+  for (const [slug, guid] of AMO_PRODUCTS) {
+    try {
+      const response = await fetchJson(`https://addons.mozilla.org/api/v5/addons/addon/${guid}/`);
+      const addon = response.ok ? await response.json() : null;
+      report.amo.push(auditAmo(slug, response.status, addon));
+    } catch (error) {
+      report.errors.push(`AMO ${slug}: ${error.message}`);
+      report.amo.push({ slug, level: 'FAIL', problems: [error.message] });
+    }
+  }
+
   try {
     const response = await fetchJson(GUMROAD_PROFILE_URL);
     if (!response.ok) throw new Error(`Gumroad HTTP ${response.status}`);
@@ -159,7 +192,7 @@ export async function runAudit() {
 }
 
 export function exitCodeFor(report) {
-  return [...report.edge, ...report.gumroad].some(item => item.level === 'FAIL') || report.errors.length ? 1 : 0;
+  return [...report.edge, ...report.gumroad, ...report.amo].some(item => item.level === 'FAIL') || report.errors.length ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -174,6 +207,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     for (const item of report.gumroad) {
       console.log(`[${item.level}] Gumroad ${item.slug}${item.problems.length ? ` | ${item.problems.join('; ')}` : ' | ok'}`);
+    }
+    for (const item of report.amo) {
+      const extra = item.version ? ` v${item.version} | ${item.problems.length ? item.problems.join('; ') : 'ok'}` : ` | ${item.problems.join('; ')}`;
+      console.log(`[${item.level}] AMO ${item.slug}${extra}`);
     }
     console.log(report.errors.length ? `FAIL: ${report.errors.length} request error(s)` : 'No request errors.');
   }

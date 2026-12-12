@@ -67,6 +67,17 @@ test('does not fail on tags when Gumroad hides them from the public payload', as
   assert.ok(results.every(item => item.tags === null));
 });
 
+test('treats an unpublished AMO add-on as WARN and a published one as PASS', async () => {
+  const { auditAmo } = await import(auditUrl);
+  assert.equal(auditAmo('easy-scraper', 404, null).level, 'WARN');
+  assert.equal(auditAmo('easy-scraper', 401, null).level, 'WARN');
+  const published = auditAmo('easy-scraper', 200, { guid: 'easy-scraper@silentsoftware.dev', current_version: { version: '1.1.1' } });
+  assert.equal(published.level, 'PASS');
+  assert.equal(published.version, '1.1.1');
+  assert.equal(auditAmo('easy-scraper', 200, { guid: '' }).level, 'FAIL');
+  assert.equal(auditAmo('easy-scraper', 500, null).level, 'FAIL');
+});
+
 test('requires 7 Edge search terms, 2 screenshots and a large promo tile', async () => {
   const { auditEdge } = await import(auditUrl);
   const good = {

@@ -30,6 +30,7 @@ echo "Sekmingai sukurtas: $(pwd)/property-exporter.zip"
 | **Gumroad permalink** | `property-exporter-pro` |
 | **Gumroad internal product ID** | `I1j5QviaVHPxCXEbuA0kqw==` (įrašytas į `popup.js`) |
 | **Firefox Add-ons (AMO) ID** | `property-exporter@silentsoftware.dev` (paketas `property-exporter/property-exporter-firefox.zip`, generuojamas per `node scripts/release-prep.mjs property-exporter`) |
+| **Firefox AMO puslapis** | `https://addons.mozilla.org/firefox/addon/property-exporter-pro/` — `Awaiting Review` (pateikta 2026-12-12) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/943d87a52c2c349cbc2b89a4b3f8b8be` |
 
 ---

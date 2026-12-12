@@ -28,6 +28,7 @@ node --test tests/e2e/catalog-exporter.test.cjs
 | **Gumroad permalink** | `catalog-exporter-pro` |
 | **Gumroad internal product ID** | `d4TaZvW7ywyhpoOoCJ-rJg==` (įrašytas į `popup.js`) |
 | **Firefox Add-ons (AMO) ID** | `catalog-exporter@silentsoftware.dev` (paketas `catalog-exporter/catalog-exporter-firefox.zip`, generuojamas per `node scripts/release-prep.mjs catalog-exporter`) |
+| **Firefox AMO puslapis** | `https://addons.mozilla.org/firefox/addon/catalog-exporter-pro/` — `Awaiting Review` (pateikta 2026-12-12) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/dd28ff0063282594af857beedbb3ecad` |
 
 ---

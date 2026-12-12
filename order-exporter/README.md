@@ -36,6 +36,7 @@ Monetary columns share the order currency. Components explicitly denominated in 
 | **Gumroad permalink** | `order-exporter-pro` |
 | **Gumroad internal product ID** | `7CFbGQB_lHEadDKx9zBZyQ==` (įrašytas į `popup.js`) |
 | **Firefox Add-ons (AMO) ID** | `order-exporter@silentsoftware.dev` (paketas `order-exporter/order-exporter-firefox.zip`, generuojamas per `node scripts/release-prep.mjs order-exporter`) |
+| **Firefox AMO puslapis** | `https://addons.mozilla.org/firefox/addon/order-exporter-silent-software/` — `Awaiting Review` (pateikta 2026-12-12) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/372a9dbfdaca4aca3bcfd0165bd0386a` |
 
 ---

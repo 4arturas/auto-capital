@@ -49,6 +49,9 @@ Baigęs užduotį, papildyk atitinkamą šio failo skiltį, jei radai patikrint�
 | `property-exporter/` | **Property Exporter** | `1.0.0` | **CWS `v1.0.0 Draft` (listing + privacy užpildyti)** (ID `kkmcmbbfgppkfnjhaejdammfagijfdog`) + **Gumroad + Gist + Edge `v1.0.0 Live`** — Edge Product ID `4b0f7c37-0c84-4bcb-9f35-32a3be8cfb71` (Store ID `0RDCKF2SS9LM`), Gumroad `property-exporter-pro` / `I1j5QviaVHPxCXEbuA0kqw==` (€9.99), Gist `943d87a52c2c349cbc2b89a4b3f8b8be` | Edge pridėti `real estate exporter` + Large promo, Gumroad 5 tags, CWS `Submit` pakėlus limitą (`STORE_FIXES.md`). |
 | `review-exporter/` | **Review Exporter** | `1.0.0` | **Gumroad + Gist + Edge `v1.0.0 Live`** — Edge Product ID `7e333806-8077-4cc7-b268-c0233f2e6a76` (Store ID `0RDCK9WMDVTS`), Gumroad `review-exporter-pro` / `P0doLp32ffr9BLihwozizw==` (€9.99), Gist `8670d5c0932f8f1b08a50baa62505d1e` | Edge pridėti `product review exporter` + Large promo, Gumroad 5 tags, CWS įkelti pakėlus limitą (`STORE_FIXES.md`). |
 | `order-exporter/` | **Order & Invoice Exporter** | `1.0.0` | **Gumroad + Gist + Edge `v1.0.0 In review`** — Edge Product ID `de81ceee-4da8-482f-8477-b13c2d2f91fe` (Store ID `0RDCKBVVQJ01`), Gumroad `order-exporter-pro` / `7CFbGQB_lHEadDKx9zBZyQ==` (€9.99), Gist `372a9dbfdaca4aca3bcfd0165bd0386a` | Po Edge review patikrinti 7 raktažodžius + Large promo, Gumroad 5 tags, CWS įkelti pakėlus limitą (`STORE_FIXES.md`). |
+**Firefox Add-ons (AMO) būsena (2026-12-12):** visi 6 plėtiniai pateikti ir `Awaiting Review`:
+`easy-scraper-silent-software`, `lead-extractor-silent-software`, `catalog-exporter-pro`, `property-exporter-pro`, `review-exporter-pro`, `order-exporter-silent-software` (po `https://addons.mozilla.org/firefox/addon/<slug>/`). Ekrano nuotraukos ir žymos dar neįkeltos — AMO `Edit Product Page` jokių failo įkėlimo laukų nerado.
+
 *(Ankstesni bendriniai B2C prototipai `focus-reader/`, `gmail-unclip/` ir `speed-controller/` pašalinti kaip silpnos monetizacijos kryptys su didele nemokama konkurencija — portfelis fokusuojamas tik į B2B / duomenų eksporto ir darbo našumo mikro-įrankius.)*
 
 ---
@@ -501,6 +504,10 @@ Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
 - **Gumroad Discover sąlygos:** Discover įjungiamas tik produktui su bent 1 pardavimu ir paskyrai su `$100` balansu, bet kategoriją ir žymas išsaugoti leidžia ir be to.
 - **Gumroad produkto meniu neturi `Unpublish`:** liko `Duplicate`, `Archive`, `Report piracy`, `Delete permanently`. Paslėpti pašalinį produktą galima tik `Archive` (grįžtama) arba `Delete` (negrįžtama) — abu keičia savininko duomenis, todėl pirma paklausk savininko.
 - **CWS `3/3` limitas:** `Submit for review` neaktyvus, kol nepadidintas limitas. `Request increase` priima vieną užklausą per 24 val., todėl pakartotinas bandymas tą pačią dieną grąžina „Request limit reached“.
+- **AMO pirmas pateikimas:** reikia priimti „Add-on Distribution Agreement“ ir įvesti `Display Name` (`Silent Software`). Mozilla reikalauja 2FA (TOTP) prieš leisdama pateikti.
+- **AMO `slug` ≤ 30 simbolių ir paslėptas:** `<slug>-silent-software` tinka, kai telpa į 30; ilgiems naudok `<slug>-pro`. Reikšmę įrašyk per native setterį, ne `page.fill` (laukas `display:none`).
+- **AMO `Edit Product Page` neturi `input[type=file]`:** ekrano nuotraukų ir žymų per šią formą įkelti nepavyko; tai daryti reikės AMO UI rankiniu būdu arba kai bus leidžiama po peržiūros.
+- **AMO API kol įrašas `Awaiting Review` grąžina `HTTP 401`, ne 404:** todėl `scripts/store-audit.mjs` 401/403/404 laiko `WARN`.
 
 ---
 

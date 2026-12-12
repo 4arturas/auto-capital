@@ -142,6 +142,16 @@ Kiekvienam produktui atidaryk nurodytą `Share` nuorodą, skiltyje **Gumroad Dis
 
 Prieš įkeldamas kiekvieną paketą atlik [Firefox patikrą](./TESTING_GUIDE.md#5-firefox-patikra-prieš-pateikiant-amo). Tada vadovaukis [`PUBLISH_GUIDE.md`](./PUBLISH_GUIDE.md) 6 skiltimi. Paskelbus įrašyk viešus AMO puslapių URL į `AGENTS.md` ir atitinkamus `<slug>/README.md`.
 
+**Atlikta 2026-12-12:** visi 6 paketai įkelti, validuoti be klaidų (`5 warnings`) ir pateikti — būsena `Awaiting Review`. AMO slapukai:
+`easy-scraper-silent-software`, `lead-extractor-silent-software`, `catalog-exporter-pro`, `property-exporter-pro`, `review-exporter-pro`, `order-exporter-silent-software`.
+
+**AMO spąstai:**
+- Pirmoji pateikimo sesija reikalauja priimti „Add-on Distribution Agreement“ ir įvesti `Display Name` (`Silent Software`).
+- `slug` laukas turi **≤ 30 simbolių**. `<slug>-silent-software` tinka ne visiems, todėl ilgiems (pvz., `catalog-exporter`) naudok `<slug>-pro`.
+- `slug` laukas paslėptas (`vis:false`), todėl reikšmę reikia įrašyti per native setterį, ne `page.fill`.
+- `source code` klausime rink `No` — kodas 100 % ne minimifikuotas.
+- `Edit Product Page` formoje `input[type=file]` nerasta, todėl ekrano nuotraukų ir žymų AMO kol kas įkelti nepavyko.
+
 ---
 
 ## 6. Privaloma automatinė patikra atlikus pataisymus (be prisijungimo)

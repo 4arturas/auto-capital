@@ -38,6 +38,7 @@ The scan ignores hidden contact data and code samples. CSV and clipboard exports
 | **Gumroad permalink** | `lead-extractor-pro` |
 | **Gumroad internal product ID** | `v6GdedvLfG2IGyvfyx43NQ==` (įrašytas į `popup.js`) |
 | **Firefox Add-ons (AMO) ID** | `lead-extractor@silentsoftware.dev` (paketas `lead-extractor/lead-extractor-firefox.zip`, generuojamas per `node scripts/release-prep.mjs lead-extractor`) |
+| **Firefox AMO puslapis** | `https://addons.mozilla.org/firefox/addon/lead-extractor-silent-software/` — `Awaiting Review` (pateikta 2026-12-12) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/0c42f3c0fb4ba728bbb128e9df60e8d9` |
 
 ---

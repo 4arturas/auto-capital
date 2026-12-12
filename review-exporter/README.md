@@ -31,6 +31,7 @@ The exporter reads reviews on the current page and accepts ratings on a 1-to-5 s
 | **Gumroad permalink** | `review-exporter-pro` |
 | **Gumroad internal product ID** | `P0doLp32ffr9BLihwozizw==` (įrašytas į `popup.js`) |
 | **Firefox Add-ons (AMO) ID** | `review-exporter@silentsoftware.dev` (paketas `review-exporter/review-exporter-firefox.zip`, generuojamas per `node scripts/release-prep.mjs review-exporter`) |
+| **Firefox AMO puslapis** | `https://addons.mozilla.org/firefox/addon/review-exporter-pro/` — `Awaiting Review` (pateikta 2026-12-12) |
 | **Privacy Policy Gist** | `https://gist.github.com/4arturas/8670d5c0932f8f1b08a50baa62505d1e` |
 
 ---
