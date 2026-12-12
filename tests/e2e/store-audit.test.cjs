@@ -55,6 +55,18 @@ test('flags missing tags, wrong price and leftover profile products', async () =
   assert.equal(results.find(item => item.slug === 'oovusf').level, 'FAIL');
 });
 
+test('does not fail on tags when Gumroad hides them from the public payload', async () => {
+  const { auditGumroad, GUMROAD_PRODUCTS } = await import(auditUrl);
+  const products = GUMROAD_PRODUCTS.map(([, permalink]) => ({
+    permalink,
+    name: `${permalink} PRO`,
+    price_cents: 999,
+  }));
+  const results = auditGumroad(products);
+  assert.ok(results.every(item => item.level === 'PASS'));
+  assert.ok(results.every(item => item.tags === null));
+});
+
 test('requires 7 Edge search terms, 2 screenshots and a large promo tile', async () => {
   const { auditEdge } = await import(auditUrl);
   const good = {

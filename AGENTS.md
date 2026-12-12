@@ -491,6 +491,17 @@ Git:     git status --short && git log -1 --format='%h %an <%ae> %s'
 - **`WARN` ir `FAIL` atskirtis:** dar neviešas įrašas (Edge `In review` → API `HTTP 404`) yra `WARN`, o viešas, bet neteisingas įrašas (6/7 raktažodžių, `tags: 0`) yra `FAIL`. Taip auditas gali būti naudojamas CI net tuo metu, kai dalis įrašų dar peržiūroje.
 - **Šiame kompiuteryje nėra parduotuvių sesijos:** `~/.auto-capital-browser-profile` ir CDP `9222` neegzistuoja, todėl Edge Partner Center, Gumroad ir CWS veiksmus atlikite mašinoje su prisijungtomis paskyromis. Be sesijos nelieskite parduotuvių įrašų ir nebandykite apeiti prisijungimo.
 
+### 9.15. Edge, Gumroad ir CWS pataisymai su prisijungusia sesija (2026-12-12)
+- **Naršyklės profilio paleidimas turi būti atskirtas nuo terminalo:** `google-chrome ... &` su `nohup` žūva, kai `run_terminal_command` baigiasi pagal laiko limitą (procesų grupė nužudoma). Veikia `setsid google-chrome ... < /dev/null &` su `process_type: BACKGROUND`, tada `curl -s http://127.0.0.1:9222/json/version` patvirtina CDP.
+- **CDP be papildomų paketų:** Node 22+ turi globalų `WebSocket`, todėl mažas `/tmp/cdp.mjs` (fetch `/json/list`, `Page.navigate`, `Runtime.evaluate`) pakanka. `PUT /json/new?url=...` šioje Chrome versijoje atidaro `about:blank`, todėl naviguok per `Page.navigate`. Didesniems scenarijams `npm i playwright-core` atskirame `/tmp/pw-runner` kataloge ir `chromium.connectOverCDP('http://127.0.0.1:9222')`.
+- **Edge Search terms:** `input#last-search-item` reikšmė įrašoma per native setter + `input`/`change` įvykius, tada atskiru žingsniu (po ~1,5 s) spaudžiama nuoroda **`Add Term`**. `Enter` lusto nesukuria. Jei tarp šių veiksmų įkeliamas paveikslėlis ar formą perpiešia Angular, reikšmę reikia įrašyti dar kartą.
+- **Edge mygtukai:** `Save draft`, `Close`, `Publish` yra `span` tekstai custom elementuose `v6_he-button`, ne `<button>`. Spausk pagal `span` tekstą; submission lange `Publish` — realiu pelės kliku į `v6_he-button` centrą (tada mygtukas rodo `Publishing`, o po ~10 s nukreipia į `packages/dashboard` su `In review`).
+- **Edge SPA praranda produkto ID:** po `Save draft` ir `Close` URL kartais lieka `.../microsoftedge/`. Tada atidaryk naują skirtuką su pilnu `.../listings` URL; SPA būsena atsistato.
+- **Gumroad kategorija ir žymos:** `https://gumroad.com/products/<permalink>/edit/share` → pirmas `input[role=combobox]` yra kategorija (`Software Development > Software & Plugins`), laukas su `maxlength="20"` yra žymos (kiekvieną įvesk ir spausk `Enter`). Išsaugota kategorija ir žymos **neatsiranda viešame `data-page` JSON** (2026-12), todėl `scripts/store-audit.mjs` žymes tikrina tik jei laukas yra.
+- **Gumroad Discover sąlygos:** Discover įjungiamas tik produktui su bent 1 pardavimu ir paskyrai su `$100` balansu, bet kategoriją ir žymas išsaugoti leidžia ir be to.
+- **Gumroad produkto meniu neturi `Unpublish`:** liko `Duplicate`, `Archive`, `Report piracy`, `Delete permanently`. Paslėpti pašalinį produktą galima tik `Archive` (grįžtama) arba `Delete` (negrįžtama) — abu keičia savininko duomenis, todėl pirma paklausk savininko.
+- **CWS `3/3` limitas:** `Submit for review` neaktyvus, kol nepadidintas limitas. `Request increase` priima vieną užklausą per 24 val., todėl pakartotinas bandymas tą pačią dieną grąžina „Request limit reached“.
+
 ---
 
 ## 10. Automatinis MV3 PRO E2E testavimas su Playwright (`TESTING_GUIDE.md`)

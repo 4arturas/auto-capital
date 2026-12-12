@@ -4,7 +4,9 @@
  *
  * Checks what shoppers really see:
  * - Microsoft Edge Add-ons metadata per CRX ID: version, 7 search terms, 2 screenshots, large promo tile.
- * - Gumroad profile: the 6 paid products, 5 Discover tags each, EUR 9.99 price, no leftover free product.
+ * - Gumroad profile: the 6 paid products, EUR 9.99 price, no leftover free product.
+ *   Discover tags are checked only when Gumroad exposes them; from 2026-12 the public
+ *   profile payload has no `tags` field, so they must be checked in the editor while logged in.
  *
  * Usage:
  *   node scripts/store-audit.mjs            # human report, exit 1 on any FAIL
@@ -103,9 +105,11 @@ export function auditGumroad(products) {
       results.push({ slug, permalink, level: 'FAIL', problems: ['product not shown on the public profile'] });
       continue;
     }
-    const tags = (product.tags_data || []).length;
+    // Gumroad stopped exposing tags in the public payload (2026-12). Check them only when present.
+    const tagList = Array.isArray(product.tags_data) ? product.tags_data : Array.isArray(product.tags) ? product.tags : null;
+    const tags = tagList ? tagList.length : null;
     const problems = [];
-    if (tags !== EXPECTED_TAGS) problems.push(`Discover tags ${tags}/${EXPECTED_TAGS}`);
+    if (tags !== null && tags !== EXPECTED_TAGS) problems.push(`Discover tags ${tags}/${EXPECTED_TAGS}`);
     if (product.price_cents !== EXPECTED_PRICE_CENTS) problems.push(`price ${product.price_cents}c, expected ${EXPECTED_PRICE_CENTS}c`);
     results.push({ slug, permalink, level: problems.length ? 'FAIL' : 'PASS', tags, problems });
     byPermalink.delete(permalink);

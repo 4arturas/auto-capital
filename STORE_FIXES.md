@@ -20,16 +20,16 @@ Prisijunk prie esamos ~/.auto-capital-browser-profile CDP sesijos (127.0.0.1:922
 
 ## 1. Gyva publikavimo būsena (patikrinta 2026-12-12)
 
-> Paskutinį kartą patvirtinta `node scripts/store-audit.mjs` (žr. 6 skiltį). Kodo pataisymai (`v1.0.0` paketai) padaryti, bet Edge / Gumroad pataisymai iš 3 ir 4 skilčių dar neatlikti.
+> Paskutinį kartą patvirtinta `node scripts/store-audit.mjs` (žr. 6 skiltį). **2026-12-12 (vakaras) atlikta su prisijungusia naršykle:** Edge `catalog-exporter`, `property-exporter` ir `review-exporter` listingai sutaisyti ir pateikti (`In review`), Gumroad 6 produktams įrašyta kategorija `Software Development > Software & Plugins` ir po 5 žymas. CWS vis dar `3/3` limitas, `Request increase` blokuoja 24 val. riba.
 
 | Plėtinys | Gumroad (`EUR 9.99`) | Chrome Web Store | Microsoft Edge Add-ons | Rastos spragos (ką pataisyti) |
 |:---|:---|:---|:---|:---|
 | **Easy Scraper** (`v1.1.1`) | `Live` (`/l/unptmq`, ID `oonvDqnDc_DQeaC7upUTBw==`) | `v1.1.1 Published - public` (`oejpnpkomjknngkoppafigbbnkhiclah`) | `v1.1.1 Live` (`0RDCKF5GM20F`, 7/7 raktažodžiai, 2 screenshot + Large promo) | Gumroad: trūksta Discover kategorijos ir 5 žymų (`tags`). |
 | **Lead Extractor** (`v1.0.1`) | `Live` (`/l/lead-extractor-pro`, ID `v6GdedvLfG2IGyvfyx43NQ==`) | `v1.0.1 Published - public` (`pejfcfdcamfmmgmcmiogklcehbfdfdmc`) | `v1.0.1 Live` (`0RDCKF0HBH09`, 7/7 raktažodžiai, 2 screenshot + Large promo) | Gumroad: trūksta Discover kategorijos ir 5 žymų (`tags`). |
-| **Catalog & Price Exporter** (`v1.0.0`) | `Live` (`/l/catalog-exporter-pro`, ID `d4TaZvW7ywyhpoOoCJ-rJg==`) | `v1.0.0 Pending review` (`anmljpcfflphldcbjclohajmmpgbiimm`) | `v1.0.0 Live` (`0RDCKD93Z0WN`, **6/7 raktažodžiai**, 2 screenshot + Large promo) | **Edge:** prapuolė 1-as raktažodis `product catalog exporter`. **Gumroad:** trūksta 5 tags. **Kodas:** po CWS patvirtinimo išleisti `v1.0.1` (URL case pataisa). |
-| **Property Exporter** (`v1.0.0`) | `Live` (`/l/property-exporter-pro`, ID `I1j5QviaVHPxCXEbuA0kqw==`) | `v1.0.0 Draft` (`kkmcmbbfgppkfnjhaejdammfagijfdog`, laukia >3 limito) | `v1.0.0 Live` (`0RDCKF2SS9LM`, **6/7 raktažodžiai**, **nėra Large promo**) | **Edge:** prapuolė 1-as raktažodis `real estate exporter` + neįkeltas `marquee_promo_1400x560.png`. **Gumroad:** trūksta 5 tags. **CWS:** spausti `Submit` pakėlus limitą. |
-| **Review Exporter** (`v1.0.0`) | `Live` (`/l/review-exporter-pro`, ID `P0doLp32ffr9BLihwozizw==`) | Neįkeltas (laukia >3 limito) | `v1.0.0 Live` (`0RDCK9WMDVTS`, **6/7 raktažodžiai**, **nėra Large promo**) | **Edge:** prapuolė 1-as raktažodis `product review exporter` + neįkeltas `marquee_promo_1400x560.png`. **Gumroad:** trūksta 5 tags. **CWS:** įkelti pakėlus limitą. |
-| **Order & Invoice Exporter** (`v1.0.0`) | `Live` (`/l/order-exporter-pro`, ID `7CFbGQB_lHEadDKx9zBZyQ==`) | Neįkeltas (laukia >3 limito) | `v1.0.0 In review` (`0RDCKBVVQJ01`, Partner ID `de81ceee-4da8-482f-8477-b13c2d2f91fe`) | **Edge:** pasibaigus `In review`, patikrinti ar nedingo 1-as raktažodis `order history exporter` ir `marquee_promo_1400x560.png`. **Gumroad:** trūksta 5 tags. **CWS:** įkelti pakėlus limitą. |
+| **Catalog & Price Exporter** (`v1.0.0`) | `Live` (`/l/catalog-exporter-pro`, ID `d4TaZvW7ywyhpoOoCJ-rJg==`) | `v1.0.0 Pending review` (`anmljpcfflphldcbjclohajmmpgbiimm`) | `v1.0.0 Live` + **listing `In review`** (`0RDCKD93Z0WN`, raktažodis `product catalog exporter` pridėtas 2026-12-12) | **Gumroad:** kategorija + 5 žymos įrašytos. **Kodas:** po CWS patvirtinimo išleisti `v1.0.1` (URL case pataisa). |
+| **Property Exporter** (`v1.0.0`) | `Live` (`/l/property-exporter-pro`, ID `I1j5QviaVHPxCXEbuA0kqw==`) | `v1.0.0 Draft` (`kkmcmbbfgppkfnjhaejdammfagijfdog`, laukia >3 limito) | `v1.0.0 Live` + **listing `In review`** (`0RDCKF2SS9LM`, `real estate exporter` + Large promo įkelti 2026-12-12) | **Gumroad:** kategorija + 5 žymos įrašytos. **CWS:** `Submit for review` neaktyvus dėl `3/3` limito. |
+| **Review Exporter** (`v1.0.0`) | `Live` (`/l/review-exporter-pro`, ID `P0doLp32ffr9BLihwozizw==`) | Neįkeltas (laukia >3 limito) | `v1.0.0 Live` + **listing `In review`** (`0RDCK9WMDVTS`, `product review exporter` + Large promo įkelti 2026-12-12) | **Gumroad:** kategorija + 5 žymos įrašytos. **CWS:** įkelti pakėlus limitą. |
+| **Order & Invoice Exporter** (`v1.0.0`) | `Live` (`/l/order-exporter-pro`, ID `7CFbGQB_lHEadDKx9zBZyQ==`) | Neįkeltas (laukia >3 limito) | `v1.0.0 In review` (`0RDCKBVVQJ01`, Partner ID `de81ceee-4da8-482f-8477-b13c2d2f91fe`) | **Edge:** pasibaigus `In review`, patikrinti ar nedingo 1-as raktažodis `order history exporter` ir `marquee_promo_1400x560.png`. **Gumroad:** kategorija + 5 žymos įrašytos. **CWS:** įkelti pakėlus limitą. |
 
 ---
 
@@ -46,7 +46,11 @@ Prisijunk prie esamos ~/.auto-capital-browser-profile CDP sesijos (127.0.0.1:922
 Atidaryk Partner Center su asmenine Microsoft paskyra:
 `https://partner.microsoft.com/en-us/dashboard/microsoftedge/overview`
 
-> **Pastaba automatizacijai:** pildant `input#last-search-item`, po paskutinės frazės `Enter` privaloma patikrinti, kad DOM'e matomi visi **7 sukurti paieškos tagai** prieš spaudžiant `Save draft`.
+> **Pastaba automatizacijai (patikrinta 2026-12-12):** `Enter` šioje formoje **neveikia**. Įrašyk frazę į `input#last-search-item`, palauk ~1,5 s, tada spausk nuorodą **`Add Term`**. Tik po to lustas atsiranda ir lauke atsiranda naujas tuščias laukas. Prieš `Save draft` patikrink, kad `input[placeholder="Enter a search term"]` su reikšmėmis yra lygiai 7.
+>
+> `Save draft`, `Close` ir `Publish` yra ne `<button>`, o `span` tekstai custom elementuose (`v6_he-button`). Spausk juos per `span` tekstą, o `Publish` (submission lange) — realiu pelės kliku į `v6_he-button` centrą.
+>
+> Jei po `Save draft` puslapio URL praranda produkto ID (lieka `.../microsoftedge/`), atidaryk naują skirtuką su pilnu `.../listings` URL ir tęsk ten.
 
 ### 3.1. Catalog & Price Exporter (pridėti 1 raktažodį)
 1. Atidaryk: `https://partner.microsoft.com/en-us/dashboard/microsoftedge/56a939d6-8462-4c87-b200-439397bacb17/listings` -> **Edit details**.
@@ -89,7 +93,12 @@ Atidaryk Partner Center su asmenine Microsoft paskyra:
 
 ## 4. Žingsnis po žingsnio: ką pataisyti Gumroad (Discover raktažodžiai + profilio švara)
 
-Visi 6 Gumroad produktai techniškai veikia tvarkingai (`EUR 9.99`, `is_licensed: true`, `?wanted=true` veda tiesiai į `Checkout/Show`, `GUMROAD_PRODUCT_ID` visuose 6 `popup.js` sutampa 100 %, viršeliai ir miniatiūros įkelti). Reikia tik užpildyti **Share -> Gumroad Discover** raktažodžius ir paslėpti 1 pašalinį nemokamą produktą.
+Visi 6 Gumroad produktai techniškai veikia tvarkingai (`EUR 9.99`, `is_licensed: true`, `?wanted=true` veda tiesiai į `Checkout/Show`, `GUMROAD_PRODUCT_ID` visuose 6 `popup.js` sutampa 100 %, viršeliai ir miniatiūros įkelti). **2026-12-12 užpildyta:** visiems 6 produktams `Share` skirtuke nustatyta kategorija `Software Development > Software & Plugins` ir po 5 žymas.
+
+**Nauja Gumroad tvarka (2026-12):**
+- `Category` ir `Tags` laukai yra `Share` skirtuke, bet Discover sąrašas įjungiamas tik kai produktas turi bent 1 pardavimą, o paskyra — `$100` balansą. Kol to nėra, Gumroad rodo tik įspėjimą, tačiau kategoriją ir žymas išsaugoti leidžia.
+- Viešas produkto ir profilio `data-page` JSON **neberodo jokių `tags` laukų**, todėl žymų nebeįmanoma patikrinti be logino. `scripts/store-audit.mjs` nuo šiol žymes tikrina tik tada, kai laukas yra.
+- Žymos: 2–20 simbolių, iki 10 vienam produktui. Darbo eiga: atidaryk `https://gumroad.com/products/<permalink>/edit/share`, pasirink kategoriją per pirmą `input[role=combobox]`, tada įvesk žymą į `input[role=combobox][maxlength="20"]` ir spausk `Enter`, galiausiai `Save changes`.
 
 ### 4.1. Užpildyk Category ir 5 Tags kiekvienam produktui (`Share` skirtukas)
 
@@ -151,8 +160,10 @@ Ką skriptas tikrina:
 - **Gumroad profilis:** nuo 2026-12 produktai skelbiami `props.sections[].search_results.products`, o nebe `props.products`. Todėl senoji `node -e` patikra tylėdavo (spausdindavo nieko) ir atrodydavo sėkminga. Skriptas perskaito abi formas ir meta klaidą, jei profilyje nėra nė vieno produkto.
 
 **Tikslinis rezultatas:**
-- Visi 6 Edge plėtiniai: `keywords: 7`, `largePromo: true`, 2 screenshot'ai.
-- Visi 6 Gumroad produktai: `tags: 5`, `price_cents: 999`, o pašalinio `oovusf` produkto viešame profilyje nebėra.
+- Visi 6 Edge plėtiniai: `keywords: 7`, `largePromo: true`, 2 screenshot'ai (po listing `In review` pabaigos).
+- Visi 6 Gumroad produktai: `price_cents: 999`, o pašalinio `oovusf` produkto viešame profilyje nebėra. Žymos ir kategorija tikrinamos rankiniu būdu `Share` skirtuke, nes viešas API jų neberodo.
 - Visi 6 Firefox AMO plėtiniai (`https://addons.mozilla.org/api/v5/addons/addon/<slug>@silentsoftware.dev/` po patvirtinimo): HTTP `200`.
 
-**2026-12-12 automatinio audito rezultatas (be logino):** Edge `easy-scraper` ir `lead-extractor` — `7/7` raktažodžių ir `largePromo: true`; `catalog-exporter`, `property-exporter`, `review-exporter` — `6/7` raktažodžių; `property-exporter` ir `review-exporter` — nėra `largePromo`; `order-exporter` — Edge API `HTTP 404` (dar `In review`). Gumroad: visi 6 produktai `999c`, bet `tags: 0`, o `oovusf` vis dar rodomas profilyje. Šie pataisymai dar neatlikti — jiems reikia prisijungusios naršyklės sesijos (žr. 3 ir 4 skiltis).
+**2026-12-12 automatinio audito rezultatas (be logino, po pataisymų):** Edge `easy-scraper` ir `lead-extractor` — `PASS`. `catalog-exporter`, `property-exporter` ir `review-exporter` listingai pateikti, todėl Edge API dar rodo senus duomenis (`6/7`, be `largePromo`) tol, kol pasibaigs `In review`. `order-exporter` — `WARN` (`HTTP 404`, dar `In review`). Gumroad: visi 6 produktai `999c` ir `PASS`; `oovusf` vis dar rodomas profilyje (Gumroad nebeturi `Unpublish` — liko tik `Archive` produkto meniu, todėl sprendimą turi priimti savininkas).
+
+**CWS būsena 2026-12-12:** `3/3 extension limit`. `Property Exporter` juodraštis užpildytas, bet `Submit for review` neaktyvus. `Request increase` grąžina „You or another member of your publisher account submitted a request within the last 24 hours“ — bandyti dar kartą praėjus 24 val. nuo paskutinės užklausos.
